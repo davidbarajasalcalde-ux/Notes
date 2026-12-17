@@ -1,0 +1,3098 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Gestor de Notes — Batxillerat / ESO</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+
+      /* Escala de 5 nivells de color */
+      --lvl-insuf-bg: #fef2f2;
+      --lvl-insuf-border: #fca5a5;
+      --lvl-insuf-text: #dc2626;
+
+      --lvl-suf-bg: #fff7ed;
+      --lvl-suf-border: #fdba74;
+      --lvl-suf-text: #ea580c;
+
+      --lvl-be-bg: #fefce8;
+      --lvl-be-border: #fde047;
+      --lvl-be-text: #ca8a04;
+
+      --lvl-not-bg: #ecfdf5;
+      --lvl-not-border: #6ee7b7;
+      --lvl-not-text: #059669;
+
+      --lvl-exc-bg: #eff6ff;
+      --lvl-exc-border: #93c5fd;
+      --lvl-exc-text: #2563eb;
+
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-text: #b45309;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.06);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.42;
+    }
+
+    body { min-height: 100vh; display: flex; flex-direction: column; }
+
+    .container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 14px; }
+
+    /* Banner d'avís per a iframes sandbox */
+    .sandbox-banner {
+      background: #fffbeb;
+      border-bottom: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    /* Capçalera */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 0;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title { margin: 0; font-size: 1.18rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
+    .brand-sub { margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    .autosave-pill, .sheets-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-soft);
+      color: #334155;
+      font-family: inherit;
+    }
+    .autosave-pill { background: var(--lvl-not-bg); color: var(--lvl-not-text); border-color: var(--lvl-not-border); }
+    .autosave-pill.saving { background: var(--lvl-exc-bg); color: var(--lvl-exc-text); border-color: var(--lvl-exc-border); }
+    .autosave-pill.fallback-mode { background: var(--amber-bg); color: var(--amber-text); border-color: var(--amber-border); }
+    .autosave-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .sheets-pill { cursor: pointer; }
+    .sheets-pill.connected { background: var(--lvl-not-bg); color: var(--lvl-not-text); border-color: var(--lvl-not-border); }
+    .sheets-pill.syncing { background: var(--lvl-exc-bg); color: var(--lvl-exc-text); border-color: var(--lvl-exc-border); }
+    .sheets-pill.error { background: var(--lvl-insuf-bg); color: var(--lvl-insuf-text); border-color: var(--lvl-insuf-border); }
+
+    /* Botons */
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      padding: 7px 11px;
+      min-height: 36px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #ffffff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary-soft { background: var(--lvl-exc-bg); color: var(--lvl-exc-text); border-color: var(--lvl-exc-border); }
+    .btn-primary-soft:hover { background: #dbeafe; }
+    .btn-danger-soft { background: var(--lvl-insuf-bg); color: var(--lvl-insuf-text); border-color: var(--lvl-insuf-border); }
+    .btn-danger-soft:hover { background: #fee2e2; }
+    .btn-danger { background: #dc2626; color: #ffffff; }
+    .btn-secondary { background: var(--surface-soft); color: #334155; border-color: var(--border); }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-sm { min-height: 30px; padding: 4px 9px; font-size: 0.73rem; border-radius: 9px; }
+
+    /* Barra d'eines */
+    .tools-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+    }
+
+    .legend-items { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 0.71rem; font-weight: 700; }
+    .legend-title { color: var(--text-muted); margin-right: 3px; }
+    .legend-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 7px; border: 1px solid transparent; }
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .tools-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    .toggle-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: inherit;
+    }
+    .toggle-btn.active-blue { background: var(--lvl-exc-bg); border-color: var(--lvl-exc-border); color: var(--lvl-exc-text); }
+    .toggle-btn.active-green { background: var(--lvl-not-bg); border-color: var(--lvl-not-border); color: var(--lvl-not-text); }
+
+    /* 6 Pestanyes */
+    .tabs-bar { padding-bottom: 12px; }
+    .tabs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    @media (min-width: 640px) { .tabs-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 980px) { .tabs-grid { grid-template-columns: repeat(6, 1fr); } }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: #475569;
+      border-radius: 13px;
+      padding: 9px 6px;
+      min-height: 42px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+    .tab-btn:hover { background: #f8fafc; color: var(--text); }
+    .tab-btn.active { background: var(--primary); color: #ffffff; border-color: var(--primary); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); }
+    .tab-btn.tab-stats.active { background: linear-gradient(135deg, #0f766e, #0d9488); border-color: #0f766e; }
+    .tab-btn.tab-whatif.active { background: linear-gradient(135deg, #7c3aed, #4f46e5); border-color: #6d28d9; }
+
+    /* Cos principal */
+    .main { flex: 1; padding: 18px 0 36px; }
+    .hidden { display: none !important; }
+
+    .diagnostic-box {
+      background: #fef2f2;
+      border: 2px solid #dc2626;
+      color: #991b1b;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    /* Resum KPI del trimestre */
+    .summary-strip { display: grid; grid-template-columns: 1fr; gap: 11px; margin-bottom: 16px; }
+    @media (min-width: 580px) { .summary-strip { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 960px) { .summary-strip { grid-template-columns: repeat(4, 1fr); } }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .stat-card.highlight { background: linear-gradient(135deg, #eff6ff, #ffffff); border-color: #bfdbfe; }
+    .stat-label { margin: 0; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    .stat-card.highlight .stat-label { color: var(--primary); }
+    .stat-sub { margin: 2px 0 0; font-size: 0.74rem; color: var(--text-muted); }
+    .stat-value-wrap { text-align: right; }
+    .stat-value { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); white-space: nowrap; line-height: 1.1; }
+    .stat-exact-hint { display: block; font-size: 0.68rem; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
+
+    /* Filtres */
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: #475569;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .filter-chip.active { background: var(--text); color: #ffffff; border-color: var(--text); }
+    .collapse-controls { display: flex; align-items: center; gap: 6px; }
+
+    /* Graella de les 10 assignatures */
+    .subjects-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 820px) { .subjects-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .subject-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .subject-card.span-full { grid-column: 1 / -1; }
+
+    .subject-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 15px;
+      background: var(--surface);
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      user-select: none;
+    }
+    .subject-card.collapsed .subject-header { border-bottom: none; }
+
+    .subject-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .subject-badge-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.86rem;
+      flex-shrink: 0;
+    }
+    .subject-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+    .subject-name { margin: 0; font-size: 1.02rem; font-weight: 800; color: var(--text); }
+    .subject-desc { margin: 2px 0 0; font-size: 0.72rem; color: var(--text-muted); line-height: 1.3; }
+
+    .header-right-tools { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .mini-final-badge {
+      font-size: 0.85rem;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .icon-action-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: #475569;
+      border-radius: 9px;
+      height: 30px;
+      padding: 0 7px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: inherit;
+    }
+    .icon-action-btn.goal-btn { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; }
+
+    .chevron-icon { transition: transform 0.2s ease; font-size: 0.76rem; color: var(--text-muted); }
+    .subject-card.collapsed .chevron-icon { transform: rotate(-90deg); }
+    .subject-collapsible-body { display: flex; flex-direction: column; justify-content: space-between; flex: 1; }
+    .subject-card.collapsed .subject-collapsible-body { display: none; }
+    .subject-body { padding: 13px 15px 15px; }
+
+    .status-pill { font-size: 0.69rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .status-empty { background: #f1f5f9; color: #64748b; }
+    .status-provisional { background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border); }
+    .status-definitive { background: var(--lvl-not-bg); color: var(--lvl-not-text); border: 1px solid var(--lvl-not-border); }
+    .status-direct { background: var(--lvl-exc-bg); color: var(--lvl-exc-text); border: 1px solid var(--lvl-exc-border); }
+
+    /* Objectiu personal */
+    .goal-editor-panel {
+      background: #faf5ff;
+      border: 1px dashed #c4b5fd;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .goal-quick-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .goal-chip {
+      appearance: none;
+      border: 1px solid #ddd6fe;
+      background: #ffffff;
+      color: #5b21b6;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .goal-chip.active { background: #6d28d9; color: #ffffff; border-color: #6d28d9; }
+
+    .goal-progress-bar-wrap { margin-bottom: 11px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; }
+    .goal-progress-top { display: flex; align-items: center; justify-content: space-between; font-size: 0.71rem; font-weight: 700; margin-bottom: 4px; }
+    .goal-track { width: 100%; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .goal-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease, background-color 0.25s ease; }
+
+    /* Editor de pesos */
+    .weights-editor { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 12px; padding: 12px; margin-bottom: 13px; }
+    .weights-editor-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .weights-editor-title { font-size: 0.76rem; font-weight: 800; color: var(--text); }
+    .weights-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 560px) { .weights-grid { grid-template-columns: repeat(3, 1fr); } }
+    .weight-edit-item { display: flex; flex-direction: column; gap: 3px; }
+    .weight-edit-item label { font-size: 0.7rem; font-weight: 700; color: #475569; }
+    .weight-input-wrap { display: flex; align-items: center; background: #ffffff; border: 1px solid var(--border-strong); border-radius: 8px; padding-right: 7px; }
+    .weight-input { width: 100%; height: 34px; border: none; background: transparent; padding: 0 8px; font-size: 0.85rem; font-weight: 800; color: var(--text); font-family: inherit; }
+    .weight-input:focus { outline: none; }
+    .weight-sum-badge { font-size: 0.7rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
+
+    /* Inputs de notes */
+    .inputs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .inputs-grid.english-grid { grid-template-columns: repeat(2, 1fr); }
+    @media (min-width: 640px) { .inputs-grid.english-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 960px) { .inputs-grid.english-grid { grid-template-columns: repeat(5, 1fr); } }
+    .field-full { grid-column: span 2; }
+    .english-grid .field-full { grid-column: 1 / -1; }
+
+    .field-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
+    .field-label { font-size: 0.77rem; font-weight: 700; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .field-meta-right { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+
+    .note-memo-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #64748b;
+      border-radius: 6px;
+      padding: 1px 5px;
+      font-size: 0.68rem;
+      cursor: pointer;
+    }
+    .note-memo-btn.has-memo { background: #fef3c7; border-color: #f59e0b; color: #92400e; font-weight: 800; }
+
+    .memo-preview-tag {
+      display: block;
+      font-size: 0.66rem;
+      color: #92400e;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 6px;
+      padding: 2px 6px;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .weight-tag { font-size: 0.67rem; font-weight: 800; padding: 2px 5px; border-radius: 6px; background: #f1f5f9; color: #475569; }
+    .weight-tag.att { background: #eef2ff; color: #4338ca; }
+
+    .grade-input {
+      width: 100%;
+      height: 44px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px !important;
+      font-weight: 800;
+      text-align: center;
+      padding: 0 10px;
+      font-family: inherit;
+    }
+    .grade-input:focus { outline: none; background: #ffffff; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+    .grade-input.invalid { border-color: #ef4444 !important; background: #fef2f2 !important; color: #991b1b !important; }
+
+    /* Simulador "Quina nota necessito?" */
+    .simulator-box { margin-top: 12px; padding: 9px 11px; border-radius: 12px; background: #f8fafc; border: 1px solid #cbd5e1; }
+    .simulator-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 6px; }
+    .simulator-title { font-size: 0.72rem; font-weight: 800; color: #1e293b; }
+    .simulator-sub { font-size: 0.67rem; color: var(--text-muted); }
+    .simulator-targets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .sim-target-pill { background: #ffffff; border: 1px solid var(--border); border-radius: 9px; padding: 5px; text-align: center; }
+    .sim-target-pill.goal-pill-highlight { background: #faf5ff; border-color: #d8b4fe; }
+    .sim-target-goal { display: block; font-size: 0.63rem; font-weight: 700; color: var(--text-muted); }
+    .sim-target-val { display: block; font-size: 0.82rem; font-weight: 800; margin-top: 1px; color: var(--text); }
+    .sim-ok { color: var(--lvl-not-text) !important; }
+    .sim-hard { color: var(--lvl-suf-text) !important; }
+    .sim-impossible { color: var(--lvl-insuf-text) !important; }
+
+    /* Peu de targeta */
+    .subject-footer { background: var(--bg); border-top: 1px solid #f1f5f9; padding: 12px 15px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .subject-footer.english-footer { grid-template-columns: 1fr; }
+    @media (min-width: 720px) { .subject-footer.english-footer { grid-template-columns: 1fr 1.25fr 1.25fr; } }
+
+    .result-box { border-radius: var(--radius-md); border: 1px solid var(--border); background: #ffffff; padding: 9px 11px; }
+    .result-box.option-selectable { cursor: pointer; }
+    .result-box.option-selected { box-shadow: 0 0 0 2.5px var(--primary); }
+    .option-header-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .option-active-tag { font-size: 0.63rem; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: var(--primary); color: #ffffff; text-transform: uppercase; }
+    .option-inactive-tag { font-size: 0.63rem; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: #e2e8f0; color: #475569; }
+    .result-title { display: block; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); }
+    .result-number { font-size: 1.36rem; font-weight: 800; margin-top: 2px; color: #94a3b8; }
+    .result-level-badge { display: inline-block; font-size: 0.65rem; font-weight: 800; margin-left: 5px; padding: 1px 6px; border-radius: 6px; vertical-align: middle; }
+    .result-note { display: block; font-size: 0.68rem; margin-top: 2px; color: var(--text-muted); }
+
+    .english-bonus-strip { margin-top: 11px; padding: 9px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .english-bonus-info { font-size: 0.76rem; font-weight: 700; color: #334155; }
+    .english-bonus-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.71rem; font-weight: 800; margin-left: 5px; }
+    .english-mode-switch { display: inline-flex; background: #e2e8f0; padding: 3px; border-radius: 10px; gap: 3px; }
+    .english-mode-btn { appearance: none; border: none; background: transparent; color: #475569; font-size: 0.71rem; font-weight: 800; padding: 5px 9px; border-radius: 8px; cursor: pointer; font-family: inherit; }
+    .english-mode-btn.active { background: #ffffff; color: var(--primary); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+
+    /* Codi de colors de 5 nivells */
+    body.colors-enabled .lvl-insuf { background: var(--lvl-insuf-bg) !important; border-color: var(--lvl-insuf-border) !important; color: var(--lvl-insuf-text) !important; }
+    body.colors-enabled .lvl-insuf .result-title, body.colors-enabled .lvl-insuf .result-number, body.colors-enabled .lvl-insuf .stat-value { color: var(--lvl-insuf-text) !important; }
+
+    body.colors-enabled .lvl-suf { background: var(--lvl-suf-bg) !important; border-color: var(--lvl-suf-border) !important; color: var(--lvl-suf-text) !important; }
+    body.colors-enabled .lvl-suf .result-title, body.colors-enabled .lvl-suf .result-number, body.colors-enabled .lvl-suf .stat-value { color: var(--lvl-suf-text) !important; }
+
+    body.colors-enabled .lvl-be { background: var(--lvl-be-bg) !important; border-color: var(--lvl-be-border) !important; color: var(--lvl-be-text) !important; }
+    body.colors-enabled .lvl-be .result-title, body.colors-enabled .lvl-be .result-number, body.colors-enabled .lvl-be .stat-value { color: var(--lvl-be-text) !important; }
+
+    body.colors-enabled .lvl-not { background: var(--lvl-not-bg) !important; border-color: var(--lvl-not-border) !important; color: var(--lvl-not-text) !important; }
+    body.colors-enabled .lvl-not .result-title, body.colors-enabled .lvl-not .result-number, body.colors-enabled .lvl-not .stat-value { color: var(--lvl-not-text) !important; }
+
+    body.colors-enabled .lvl-exc { background: var(--lvl-exc-bg) !important; border-color: var(--lvl-exc-border) !important; color: var(--lvl-exc-text) !important; }
+    body.colors-enabled .lvl-exc .result-title, body.colors-enabled .lvl-exc .result-number, body.colors-enabled .lvl-exc .stat-value { color: var(--lvl-exc-text) !important; }
+
+    body.colors-enabled .grade-input.lvl-insuf { border-left: 5px solid var(--lvl-insuf-text) !important; }
+    body.colors-enabled .grade-input.lvl-suf   { border-left: 5px solid var(--lvl-suf-text) !important; }
+    body.colors-enabled .grade-input.lvl-be    { border-left: 5px solid var(--lvl-be-text) !important; }
+    body.colors-enabled .grade-input.lvl-not   { border-left: 5px solid var(--lvl-not-text) !important; }
+    body.colors-enabled .grade-input.lvl-exc   { border-left: 5px solid var(--lvl-exc-text) !important; }
+
+    .pill-neutral { background: #f1f5f9; color: #64748b; border: 1px solid var(--border); }
+
+    /* Vista Mitjana Final */
+    .course-hero {
+      background: linear-gradient(135deg, #1e40af, #2563eb);
+      color: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .course-hero h2 { margin: 0; font-size: 1.2rem; font-weight: 800; }
+    .course-hero p { margin: 4px 0 0; font-size: 0.84rem; color: #dbeafe; }
+    .course-hero-metrics { display: flex; flex-wrap: wrap; gap: 10px; }
+    .hero-metric { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 13px; padding: 9px 15px; min-width: 148px; }
+    .hero-metric span { display: block; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #dbeafe; }
+    .hero-metric strong { display: block; font-size: 1.55rem; font-weight: 800; margin-top: 2px; }
+    .hero-metric small { display: block; font-size: 0.7rem; color: #dbeafe; margin-top: 1px; }
+
+    .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden; }
+    .table-header { padding: 15px 18px; border-bottom: 1px solid var(--border); background: var(--bg); }
+    .table-header h3 { margin: 0; font-size: 1.02rem; font-weight: 800; }
+    .table-header p { margin: 3px 0 0; font-size: 0.78rem; color: var(--text-muted); }
+
+    .table-scroll-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; min-width: 900px; border-collapse: collapse; text-align: left; }
+    th { padding: 11px; font-size: 0.71rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); background: #f8fafc; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td { padding: 11px; border-bottom: 1px solid #f1f5f9; font-size: 0.87rem; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+
+    .grade-pill { display: inline-block; min-width: 54px; padding: 4px 8px; border-radius: 9px; font-size: 0.83rem; font-weight: 800; text-align: center; }
+    .sub-caption { display: block; font-size: 0.69rem; color: var(--text-muted); margin-top: 3px; }
+    .t3-goal-list { font-size: 0.71rem; line-height: 1.42; white-space: nowrap; }
+    .trend-tag { display: inline-block; font-size: 0.68rem; font-weight: 800; padding: 1px 6px; border-radius: 6px; margin-top: 3px; }
+    .trend-up { background: var(--lvl-not-bg); color: var(--lvl-not-text); }
+    .trend-down { background: var(--lvl-insuf-bg); color: var(--lvl-insuf-text); }
+    .trend-flat { background: #f1f5f9; color: #64748b; }
+
+    /* Targetes mòbils per a Mitjana Final (<720px) */
+    .final-mobile-cards { display: none; padding: 12px; gap: 10px; flex-direction: column; }
+    @media (max-width: 719px) {
+      .table-scroll-wrap { display: none; }
+      .final-mobile-cards { display: flex; }
+    }
+    .fm-card { background: var(--bg); border: 1px solid var(--border); border-radius: 13px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .fm-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .fm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+    .fm-box { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 5px; font-size: 0.72rem; }
+    .fm-box span { display: block; color: var(--text-muted); font-size: 0.65rem; font-weight: 700; }
+
+    .reset-all-wrap { margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+    /* Estadístiques */
+    .stats-hero {
+      background: linear-gradient(135deg, #0f766e, #0d9488, #0284c7);
+      color: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 22px rgba(13, 148, 136, 0.24);
+    }
+    .stats-hero h2 { margin: 0; font-size: 1.22rem; font-weight: 800; }
+    .stats-hero p { margin: 4px 0 0; font-size: 0.82rem; color: #ccfbf1; }
+
+    .stats-kpi-grid { display: grid; grid-template-columns: 1fr; gap: 11px; margin-bottom: 16px; }
+    @media (min-width: 580px) { .stats-kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .stats-kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 6px; }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .kpi-title { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); }
+    .kpi-icon { font-size: 1.1rem; }
+    .kpi-main-val { font-size: 1.48rem; font-weight: 800; color: var(--text); }
+    .kpi-detail { font-size: 0.74rem; color: var(--text-muted); }
+
+    .charts-two-col { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 16px; }
+    @media (min-width: 900px) { .charts-two-col { grid-template-columns: repeat(2, 1fr); } }
+
+    .chart-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 12px; }
+    .chart-box-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .chart-box-title { margin: 0; font-size: 0.96rem; font-weight: 800; color: var(--text); }
+    .chart-box-sub { margin: 2px 0 0; font-size: 0.74rem; color: var(--text-muted); }
+    .chart-select { border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); border-radius: 9px; padding: 6px 10px; font-size: 0.78rem; font-weight: 700; font-family: inherit; }
+    .svg-responsive-wrap { width: 100%; overflow: hidden; display: flex; justify-content: center; }
+    .svg-responsive-wrap svg { width: 100%; height: auto; max-height: 270px; display: block; }
+
+    .dist-bar-list { display: flex; flex-direction: column; gap: 9px; }
+    .dist-row { display: flex; flex-direction: column; gap: 4px; }
+    .dist-row-top { display: flex; justify-content: space-between; font-size: 0.76rem; font-weight: 700; }
+    .dist-track { width: 100%; height: 9px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+    .dist-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+
+    .ranking-list { display: flex; flex-direction: column; gap: 8px; }
+    .ranking-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+
+    .pau-box { background: linear-gradient(135deg, #f8fafc, #eff6ff); border: 1px solid #bfdbfe; border-radius: var(--radius-lg); padding: 16px 18px; margin-bottom: 16px; box-shadow: var(--shadow-md); }
+    .pau-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+    @media (min-width: 780px) { .pau-grid { grid-template-columns: repeat(4, 1fr); } }
+    .pau-field { background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .pau-field label { display: block; font-size: 0.72rem; font-weight: 800; color: #475569; margin-bottom: 5px; }
+    .pau-result-card { background: linear-gradient(135deg, #1d4ed8, #2563eb); color: #ffffff; border-radius: 13px; padding: 12px 15px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+    .pau-result-card span { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #dbeafe; }
+    .pau-result-card strong { font-size: 1.9rem; font-weight: 800; line-height: 1.1; margin: 3px 0; }
+    .pau-result-card small { font-size: 0.7rem; color: #dbeafe; }
+
+    .history-list { display: flex; flex-direction: column; gap: 7px; max-height: 300px; overflow-y: auto; }
+    .history-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; font-size: 0.8rem; }
+
+    /* What if... */
+    .whatif-hero {
+      background: linear-gradient(135deg, #4c1d95, #6d28d9, #3b82f6);
+      color: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .whatif-hero h2 { margin: 0; font-size: 1.22rem; font-weight: 800; }
+    .whatif-hero p { margin: 4px 0 0; font-size: 0.82rem; color: #ede9fe; }
+    .whatif-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-whatif-reset { background: rgba(255, 255, 255, 0.16); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); }
+    .btn-whatif-apply { background: #10b981; color: #ffffff; border: 1px solid #059669; }
+
+    .diff-badge { display: inline-block; font-size: 0.72rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 5px; }
+    .diff-pos { background: var(--lvl-not-bg); color: var(--lvl-not-text); border: 1px solid var(--lvl-not-border); }
+    .diff-neg { background: var(--lvl-insuf-bg); color: var(--lvl-insuf-text); border: 1px solid var(--lvl-insuf-border); }
+    .diff-zero { background: #f1f5f9; color: #64748b; border: 1px solid var(--border); }
+
+    .whatif-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 15px 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+    .whatif-panel-title { margin: 0 0 10px; font-size: 0.88rem; font-weight: 800; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+    .presets-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    @media (min-width: 600px) { .presets-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 980px) { .presets-grid { grid-template-columns: repeat(5, 1fr); } }
+    .preset-btn { appearance: none; text-align: left; background: var(--bg); border: 1.5px solid var(--border); border-radius: 13px; padding: 10px 12px; cursor: pointer; font-family: inherit; }
+    .preset-btn.active { border-color: #7c3aed; background: #f5f3ff; }
+    .preset-btn strong { font-size: 0.82rem; font-weight: 800; display: block; }
+    .preset-btn span { font-size: 0.7rem; color: var(--text-muted); }
+
+    .global-sliders-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    @media (min-width: 820px) { .global-sliders-grid { grid-template-columns: 1fr 1.2fr 1.2fr; } }
+    .slider-control-box { background: var(--bg); border: 1px solid var(--border); border-radius: 13px; padding: 11px 13px; }
+    .slider-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .slider-label { font-size: 0.78rem; font-weight: 800; }
+    .slider-val-pill { font-size: 0.86rem; font-weight: 800; padding: 2px 9px; border-radius: 8px; background: #ede9fe; color: #5b21b6; }
+    .range-input { width: 100%; accent-color: #7c3aed; height: 24px; cursor: pointer; }
+    .scope-pills { display: flex; flex-direction: column; gap: 5px; }
+    .scope-btn { appearance: none; border: 1px solid var(--border); background: #fff; color: #475569; border-radius: 9px; padding: 6px 10px; font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; font-family: inherit; }
+    .scope-btn.active { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
+    .att-mode-row { display: flex; gap: 5px; margin-top: 6px; }
+    .att-mode-chip { appearance: none; flex: 1; border: 1px solid var(--border); background: #fff; color: #475569; border-radius: 8px; padding: 4px 6px; font-size: 0.69rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .att-mode-chip.active { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
+
+    .whatif-cards-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 820px) { .whatif-cards-grid { grid-template-columns: repeat(2, 1fr); } }
+    .wi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 11px; }
+    .wi-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .wi-compare-boxes { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; }
+    .wi-score-col { text-align: center; }
+    .wi-score-col span { display: block; font-size: 0.67rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); }
+    .wi-score-col strong { display: inline-block; margin-top: 2px; font-size: 1.25rem; font-weight: 800; padding: 1px 9px; border-radius: 8px; }
+    .wi-bar-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .wi-bar-row { display: flex; align-items: center; gap: 8px; font-size: 0.69rem; font-weight: 700; color: var(--text-muted); }
+    .wi-bar-label { width: 52px; flex-shrink: 0; }
+    .wi-bar-track { flex: 1; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .wi-bar-fill { height: 100%; border-radius: 999px; transition: width 0.2s ease; }
+    .wi-trim-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .wi-trim-chip { background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 6px 8px; text-align: center; font-size: 0.72rem; }
+    .wi-trim-chip span { display: block; font-size: 0.65rem; font-weight: 700; color: var(--text-muted); }
+    .wi-trim-chip strong { display: inline-block; margin-top: 2px; font-size: 0.85rem; font-weight: 800; padding: 1px 6px; border-radius: 6px; }
+    .wi-controls-grid { display: grid; grid-template-columns: 1fr; gap: 9px; padding-top: 6px; border-top: 1px solid #f1f5f9; }
+    @media (min-width: 520px) { .wi-controls-grid { grid-template-columns: 1fr 1fr; } }
+    .wi-mini-slider { background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 10px; padding: 8px 10px; }
+    .wi-mini-slider-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 0.72rem; font-weight: 800; color: #5b21b6; }
+    .wi-num-input { width: 54px; height: 28px; border-radius: 7px; border: 1px solid #c4b5fd; background: #fff; text-align: center; font-size: 0.8rem; font-weight: 800; color: #4c1d95; font-family: inherit; }
+    .wi-trim-editor { background: var(--bg); border: 1px dashed #cbd5e1; border-radius: 11px; padding: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .wi-trim-edit-col { display: flex; flex-direction: column; gap: 4px; }
+    .wi-trim-edit-col label { font-size: 0.68rem; font-weight: 800; color: #475569; text-align: center; }
+    .wi-trim-edit-input { width: 100%; height: 36px; border-radius: 8px; border: 1px solid var(--border-strong); background: #fff; text-align: center; font-size: 16px !important; font-weight: 800; color: var(--text); font-family: inherit; }
+
+    .footer { text-align: center; padding: 16px 14px 26px; font-size: 0.75rem; color: var(--text-muted); }
+
+    /* Modals */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
+    .modal-box { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; max-width: 520px; width: 100%; padding: 22px; box-shadow: 0 20px 35px rgba(15, 23, 42, 0.25); max-height: 90vh; overflow-y: auto; }
+    .modal-title { margin: 0; font-size: 1.12rem; font-weight: 800; color: var(--text); }
+    .modal-text { margin: 8px 0 0; font-size: 0.87rem; color: #475569; }
+    .modal-section { margin-top: 14px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 13px; }
+    .modal-section-title { margin: 0 0 6px; font-size: 0.82rem; font-weight: 800; color: var(--text); }
+    .modal-input { width: 100%; height: 40px; border-radius: 10px; border: 1px solid var(--border-strong); padding: 0 12px; font-size: 16px !important; font-family: inherit; background: #fff; color: var(--text); margin-top: 4px; }
+    .sync-textarea { width: 100%; height: 76px; border-radius: 10px; border: 1px solid var(--border-strong); padding: 8px 10px; font-size: 0.75rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; resize: vertical; background: #fff; color: var(--text); }
+    .sync-feedback { margin-top: 6px; font-size: 0.76rem; font-weight: 700; color: var(--lvl-not-text); }
+    .modal-actions { margin-top: 18px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; font-size: 10.5pt; }
+      .sandbox-banner, .header-actions, .tools-bar, .tabs-bar, .filter-toolbar, .icon-action-btn, .simulator-box, .english-mode-switch, .reset-all-wrap, .footer, .modal-backdrop { display: none !important; }
+      .header { position: static !important; box-shadow: none !important; border-bottom: 2px solid #0f172a !important; }
+      .subject-card.collapsed .subject-collapsible-body { display: flex !important; }
+      .subject-card, .stat-card, .table-card, .chart-box, .kpi-card { box-shadow: none !important; break-inside: avoid; }
+      .subjects-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+      .table-scroll-wrap { display: block !important; overflow: visible !important; }
+      .final-mobile-cards { display: none !important; }
+      table { min-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="colors-enabled">
+
+  <div id="sandbox-banner" class="sandbox-banner hidden" role="status">
+    <span>&#9888;&#65039; Mode iframe protegit: l'emmagatzematge permanent del navegador està restringit. Fes servir una còpia <code>.json</code> o connecta <strong>Google Sheets</strong>.</span>
+    <button type="button" id="btn-banner-sync" class="btn btn-primary-soft btn-sm">Còpia / Sheets</button>
+    <button type="button" id="btn-banner-dismiss" class="btn btn-secondary btn-sm">Tancar avís</button>
+  </div>
+
+  <header class="header">
+    <div class="container">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+              <line x1="8" y1="6" x2="16" y2="6"></line>
+              <line x1="8" y1="10" x2="10" y2="10"></line>
+              <line x1="14" y1="10" x2="16" y2="10"></line>
+              <line x1="8" y1="14" x2="10" y2="14"></line>
+              <line x1="14" y1="14" x2="16" y2="14"></line>
+              <line x1="8" y1="18" x2="16" y2="18"></line>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Gestor de Notes</h1>
+            <p class="brand-sub">Batxillerat / ESO &middot; 10 assignatures &middot; Mitjana ponderada</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <div id="autosave-pill" class="autosave-pill" role="status">
+            <span class="autosave-dot"></span>
+            <span id="autosave-label">Desat local</span>
+          </div>
+          <button type="button" id="btn-sheets-pill" class="sheets-pill" title="Obrir Còpia i Sincronització">
+            <span id="sheets-pill-label">&#9729;&#65039; Sheets: Desactivat</span>
+          </button>
+          <button type="button" id="btn-sync-open" class="btn btn-primary-soft">Còpia / Sincronitzar</button>
+          <button type="button" id="btn-print-pdf" class="btn btn-secondary">Imprimir / PDF</button>
+          <button type="button" id="btn-clear-trimester" class="btn btn-danger-soft">Buidar trimestre</button>
+        </div>
+      </div>
+
+      <div class="tools-bar">
+        <div class="legend-items" aria-label="Llegenda de colors">
+          <span class="legend-title">Escala:</span>
+          <span class="legend-chip" style="background:var(--lvl-insuf-bg);color:var(--lvl-insuf-text);border-color:var(--lvl-insuf-border);"><span class="legend-dot" style="background:var(--lvl-insuf-text);"></span>0–4,99 Insuficient</span>
+          <span class="legend-chip" style="background:var(--lvl-suf-bg);color:var(--lvl-suf-text);border-color:var(--lvl-suf-border);"><span class="legend-dot" style="background:var(--lvl-suf-text);"></span>5–5,99 Suficient</span>
+          <span class="legend-chip" style="background:var(--lvl-be-bg);color:var(--lvl-be-text);border-color:var(--lvl-be-border);"><span class="legend-dot" style="background:var(--lvl-be-text);"></span>6–6,99 Bé</span>
+          <span class="legend-chip" style="background:var(--lvl-not-bg);color:var(--lvl-not-text);border-color:var(--lvl-not-border);"><span class="legend-dot" style="background:var(--lvl-not-text);"></span>7–8,49 Notable</span>
+          <span class="legend-chip" style="background:var(--lvl-exc-bg);color:var(--lvl-exc-text);border-color:var(--lvl-exc-border);"><span class="legend-dot" style="background:var(--lvl-exc-text);"></span>8,50–10 Excel·lent</span>
+        </div>
+
+        <div class="tools-toggles">
+          <button type="button" id="btn-toggle-bulletin" class="toggle-btn" aria-pressed="false">
+            <span id="bulletin-label">Mode Butlletí: Exactes</span>
+          </button>
+          <button type="button" id="btn-toggle-colors" class="toggle-btn active-green" aria-pressed="true">
+            <span id="colors-toggle-label">Colors: Activats</span>
+          </button>
+        </div>
+      </div>
+
+      <nav class="tabs-bar" aria-label="Navegació principal">
+        <div class="tabs-grid">
+          <button type="button" class="tab-btn active" data-tab="t1">1r Trimestre (25%)</button>
+          <button type="button" class="tab-btn" data-tab="t2">2n Trimestre (30%)</button>
+          <button type="button" class="tab-btn" data-tab="t3">3r Trimestre (45%)</button>
+          <button type="button" class="tab-btn" data-tab="final">Mitjana Final</button>
+          <button type="button" class="tab-btn tab-whatif" data-tab="whatif">What if...</button>
+          <button type="button" class="tab-btn tab-stats" data-tab="stats">Estadístiques</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main" id="app-content">
+    <div class="container">
+      <div id="diagnostic-box" class="diagnostic-box hidden" role="alert"></div>
+
+      <!-- VISTA TRIMESTRE -->
+      <section id="view-trimester">
+        <div class="summary-strip">
+          <div id="stat-card-final" class="stat-card highlight">
+            <div>
+              <p class="stat-label">Mitjana Global</p>
+              <p class="stat-sub">Amb actitud del trimestre</p>
+            </div>
+            <div class="stat-value-wrap">
+              <div id="stat-avg-final" class="stat-value">—</div>
+              <span id="stat-avg-final-hint" class="stat-exact-hint hidden"></span>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div>
+              <p class="stat-label">Mitjana Actitud</p>
+              <p class="stat-sub">De les avaluades</p>
+            </div>
+            <div class="stat-value-wrap">
+              <div id="stat-avg-att" class="stat-value">—</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div>
+              <p class="stat-label">Avaluades</p>
+              <p class="stat-sub">Assignatures amb notes</p>
+            </div>
+            <div class="stat-value-wrap">
+              <div id="stat-evaluated" class="stat-value">0 / 10</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div>
+              <p class="stat-label">Aprovades</p>
+              <p class="stat-sub">Nota final &ge; 5,00</p>
+            </div>
+            <div class="stat-value-wrap">
+              <div id="stat-passed" class="stat-value">0 / 10</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="filter-pills" role="group" aria-label="Filtrar assignatures">
+            <button type="button" class="filter-chip active" data-filter="all" id="filter-all">Totes</button>
+            <button type="button" class="filter-chip" data-filter="pending" id="filter-pending">Pendents</button>
+            <button type="button" class="filter-chip" data-filter="failed" id="filter-failed">Suspeses (&lt; 5)</button>
+            <button type="button" class="filter-chip" data-filter="passed" id="filter-passed">Aprovades (&ge; 5)</button>
+          </div>
+          <div class="collapse-controls">
+            <button type="button" id="btn-collapse-all" class="btn btn-secondary btn-sm">Plegar tot</button>
+            <button type="button" id="btn-expand-all" class="btn btn-secondary btn-sm">Desplegar tot</button>
+          </div>
+        </div>
+
+        <div id="subjects-grid" class="subjects-grid"></div>
+      </section>
+
+      <!-- VISTA MITJANA FINAL -->
+      <section id="view-final" class="hidden">
+        <div class="course-hero">
+          <div>
+            <h2>Mitjana Final del Curs</h2>
+            <p>1r Trimestre (<strong>25%</strong>) &middot; 2n Trimestre (<strong>30%</strong>) &middot; 3r Trimestre (<strong>45%</strong>)</p>
+          </div>
+          <div class="course-hero-metrics">
+            <div class="hero-metric">
+              <span>Mitjana Global Actitud</span>
+              <strong id="course-att">—</strong>
+            </div>
+            <div class="hero-metric">
+              <span>Mitjana Global Curs</span>
+              <strong id="course-final">—</strong>
+              <small id="course-final-hint" class="hidden"></small>
+            </div>
+          </div>
+        </div>
+
+        <div class="summary-strip">
+          <div id="summary-card-t1" class="stat-card">
+            <div><p class="stat-label">1r Trimestre (25%)</p><p class="stat-sub">Mitjana amb actitud</p></div>
+            <div class="stat-value-wrap"><div id="summary-t1" class="stat-value">—</div><span id="summary-t1-hint" class="stat-exact-hint hidden"></span></div>
+          </div>
+          <div id="summary-card-t2" class="stat-card">
+            <div><p class="stat-label">2n Trimestre (30%)</p><p class="stat-sub">Mitjana amb actitud</p></div>
+            <div class="stat-value-wrap"><div id="summary-t2" class="stat-value">—</div><span id="summary-t2-hint" class="stat-exact-hint hidden"></span></div>
+          </div>
+          <div id="summary-card-t3" class="stat-card">
+            <div><p class="stat-label">3r Trimestre (45%)</p><p class="stat-sub">Mitjana amb actitud</p></div>
+            <div class="stat-value-wrap"><div id="summary-t3" class="stat-value">—</div><span id="summary-t3-hint" class="stat-exact-hint hidden"></span></div>
+          </div>
+          <div class="stat-card highlight">
+            <div><p class="stat-label">Aprovades del Curs</p><p class="stat-sub">Nota final &ge; 5,00</p></div>
+            <div class="stat-value-wrap"><div id="summary-course-passed" class="stat-value">0 / 10</div></div>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-header">
+            <h3>Resum per Assignatura, Tendència i Objectiu 3r Trimestre</h3>
+            <p>Inclou l'opció alternativa d'Anglès entre parèntesis i la nota mínima necessària al 3r Trimestre (45%)</p>
+          </div>
+          <div class="table-scroll-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Assignatura</th>
+                  <th class="text-center">1r Trim. (25%)</th>
+                  <th class="text-center">2n Trim. (30%)</th>
+                  <th class="text-center">3r Trim. (45%)</th>
+                  <th class="text-center">Actitud</th>
+                  <th class="text-center">Nota Final</th>
+                  <th>Mínim 3r Trim. (45%)</th>
+                  <th class="text-right">Estat</th>
+                </tr>
+              </thead>
+              <tbody id="final-table-body"></tbody>
+            </table>
+          </div>
+          <div id="final-mobile-cards" class="final-mobile-cards"></div>
+        </div>
+
+        <div class="reset-all-wrap">
+          <button type="button" id="btn-reset-all-bottom" class="btn btn-danger">Reiniciar tot el curs</button>
+        </div>
+      </section>
+
+      <!-- VISTA WHAT IF... -->
+      <section id="view-whatif" class="hidden">
+        <div class="whatif-hero">
+          <div>
+            <h2>What if... Simulador d'Escenaris</h2>
+            <p>Simula la teva nota final sense alterar les notes reals fins que premis Aplicar.</p>
+          </div>
+          <div class="whatif-hero-actions">
+            <button type="button" id="btn-wi-reset" class="btn btn-whatif-reset">Reiniciar</button>
+            <button type="button" id="btn-wi-apply" class="btn btn-whatif-apply">Aplicar a notes reals</button>
+          </div>
+        </div>
+
+        <div class="summary-strip">
+          <div id="wi-card-real-avg" class="stat-card">
+            <div><p class="stat-label">Mitjana Global Real</p><p class="stat-sub">Notes actuals</p></div>
+            <div class="stat-value-wrap"><div id="wi-real-avg" class="stat-value">—</div></div>
+          </div>
+          <div id="wi-card-sim-avg" class="stat-card highlight">
+            <div><p class="stat-label">Mitjana Global Simulada</p><p class="stat-sub">Projecció final</p></div>
+            <div class="stat-value-wrap"><div id="wi-sim-avg" class="stat-value">—</div><span id="wi-diff-avg" class="diff-badge diff-zero">0,00</span></div>
+          </div>
+          <div class="stat-card">
+            <div><p class="stat-label">Aprovades (Real &rarr; Sim.)</p><p class="stat-sub">Nota &ge; 5,00</p></div>
+            <div class="stat-value-wrap"><div id="wi-passed-compare" class="stat-value">0 &rarr; 0</div></div>
+          </div>
+          <div class="stat-card">
+            <div><p class="stat-label">Caselles Simulades</p><p class="stat-sub">Modificades o omplertes</p></div>
+            <div class="stat-value-wrap"><div id="wi-modified-count" class="stat-value">0</div></div>
+          </div>
+        </div>
+
+        <div class="whatif-panel">
+          <div class="whatif-panel-title">
+            <span>Escenaris ràpids</span>
+            <span id="wi-active-preset-label" style="font-size:0.74rem;color:#6d28d9;">Mode personalitzat</span>
+          </div>
+          <div class="presets-grid">
+            <button type="button" class="preset-btn" data-wi-preset="keep"><strong>Mantinc el ritme</strong><span>Omple pendents amb la mitjana actual i actitud 7,5.</span></button>
+            <button type="button" class="preset-btn" data-wi-preset="optimist"><strong>Escenari Optimista (+1,5 i actitud 9,0)</strong><span>Puja +1,5 pts les pendents i actitud 9,0.</span></button>
+            <button type="button" class="preset-btn" data-wi-preset="weak"><strong>Escenari Fluix (-1,5)</strong><span>Baixa -1,5 pts les pendents i actitud 5,5.</span></button>
+            <button type="button" class="preset-btn" data-wi-preset="pass5"><strong>Mínim per Aprovar (5,0)</strong><span>Nota mínima a les pendents per arribar al 5,00.</span></button>
+            <button type="button" class="preset-btn" data-wi-preset="goal8"><strong>Objectiu Notable/Excel·lent (8,0)</strong><span>Rendiment necessari per arribar al 8,00.</span></button>
+          </div>
+
+          <div class="global-sliders-grid">
+            <div class="slider-control-box">
+              <div class="slider-header"><span class="slider-label">Abast de la simulació</span></div>
+              <div class="scope-pills">
+                <button type="button" class="scope-btn active" data-wi-scope="all">Tot el curs</button>
+                <button type="button" class="scope-btn" data-wi-scope="t2t3">2n i 3r Trimestre (75%)</button>
+                <button type="button" class="scope-btn" data-wi-scope="t3">Només 3r Trimestre (45%)</button>
+              </div>
+            </div>
+            <div class="slider-control-box">
+              <div class="slider-header"><span class="slider-label">Nota a les proves pendents</span><span id="wi-global-exam-val" class="slider-val-pill">7,0</span></div>
+              <input type="range" id="wi-global-exam-slider" class="range-input" min="0" max="10" step="0.1" value="7.0" />
+            </div>
+            <div class="slider-control-box">
+              <div class="slider-header"><span class="slider-label">Actitud global simulada</span><span id="wi-global-att-val" class="slider-val-pill">8,0</span></div>
+              <input type="range" id="wi-global-att-slider" class="range-input" min="0" max="10" step="0.1" value="8.0" />
+              <div class="att-mode-row">
+                <button type="button" class="att-mode-chip active" data-wi-attmode="pending">Només pendents</button>
+                <button type="button" class="att-mode-chip" data-wi-attmode="all">Totes</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="whatif-cards-grid" class="whatif-cards-grid"></div>
+      </section>
+
+      <!-- VISTA ESTADÍSTIQUES -->
+      <section id="view-stats" class="hidden">
+        <div class="stats-hero">
+          <div>
+            <h2>Estadístiques i Progrés Acadèmic</h2>
+            <p>Evolució trimestral, radar per àrees, impacte de l'actitud, regularitat i simulador PAU sobre 14.</p>
+          </div>
+        </div>
+
+        <div class="stats-kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-title">Progrés global</span><span class="kpi-icon">&#128200;</span></div>
+            <div id="kpi-global-progress" class="kpi-main-val">0%</div>
+            <div id="kpi-global-progress-sub" class="kpi-detail">0 de 30 avaluacions trimestrals</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-title">Objectius assolits</span><span class="kpi-icon">&#127919;</span></div>
+            <div id="kpi-goals-met" class="kpi-main-val">0 / 10</div>
+            <div id="kpi-goals-met-sub" class="kpi-detail">Assignatures que arriben a la meta</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-title">Impacte real de l'actitud</span><span class="kpi-icon">&#10024;</span></div>
+            <div id="kpi-att-impact" class="kpi-main-val">—</div>
+            <div id="kpi-att-impact-sub" class="kpi-detail">Punts respecte només exàmens</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-title">Índex de regularitat</span><span class="kpi-icon">&#9878;&#65039;</span></div>
+            <div id="kpi-regularity" class="kpi-main-val">—</div>
+            <div id="kpi-regularity-sub" class="kpi-detail">Estabilitat entre proves</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-title">Millor àrea</span><span class="kpi-icon">&#127942;</span></div>
+            <div id="kpi-best-area" class="kpi-main-val">—</div>
+            <div id="kpi-best-area-sub" class="kpi-detail">Bloc amb millor mitjana</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span class="kpi-title">Tendència 1r &rarr; 3r</span><span class="kpi-icon">&#128640;</span></div>
+            <div id="kpi-trend" class="kpi-main-val">—</div>
+            <div id="kpi-trend-sub" class="kpi-detail">Evolució global del curs</div>
+          </div>
+        </div>
+
+        <div class="charts-two-col">
+          <div class="chart-box">
+            <div class="chart-box-header">
+              <div><h3 class="chart-box-title">Evolució trimestral</h3><p class="chart-box-sub">Progressió 1r, 2n i 3r Trimestre amb línia d'objectiu</p></div>
+              <select id="stats-evolution-select" class="chart-select" aria-label="Seleccionar assignatura">
+                <option value="global">Mitjana Global</option>
+              </select>
+            </div>
+            <div id="svg-evolution-container" class="svg-responsive-wrap"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-box-header">
+              <div><h3 class="chart-box-title">Radar per àrees</h3><p class="chart-box-sub">Mitjana real (verd) vs objectiu personal (lila)</p></div>
+            </div>
+            <div id="svg-radar-container" class="svg-responsive-wrap"></div>
+          </div>
+        </div>
+
+        <div class="charts-two-col">
+          <div class="chart-box">
+            <div class="chart-box-header"><div><h3 class="chart-box-title">Distribució de notes (5 nivells)</h3><p class="chart-box-sub">Proporció de totes les proves introduïdes</p></div></div>
+            <div id="stats-distribution-list" class="dist-bar-list"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-box-header"><div><h3 class="chart-box-title">Destreses d'Anglès</h3><p class="chart-box-sub">Mitjana per habilitat al llarg del curs</p></div></div>
+            <div id="stats-english-skills" class="dist-bar-list"></div>
+          </div>
+        </div>
+
+        <div class="charts-two-col">
+          <div class="chart-box">
+            <div class="chart-box-header"><div><h3 class="chart-box-title">Top 3 Assignatures Motor</h3><p class="chart-box-sub">Les que més impulsen la mitjana</p></div></div>
+            <div id="stats-top-motor" class="ranking-list"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-box-header"><div><h3 class="chart-box-title">Top 3 Crítiques</h3><p class="chart-box-sub">Les que tenen més marge de millora</p></div></div>
+            <div id="stats-top-critical" class="ranking-list"></div>
+          </div>
+        </div>
+
+        <div class="pau-box">
+          <div class="chart-box-header">
+            <div><h3 class="chart-box-title">Simulador Nota d'Accés Batxillerat / PAU (sobre 14)</h3><p class="chart-box-sub">60% Batxillerat + 40% Fase General + 2 Específiques (&times;0,1 o &times;0,2)</p></div>
+          </div>
+          <div class="pau-grid">
+            <div class="pau-field">
+              <label for="pau-batx-input">Mitjana Batxillerat (60%)</label>
+              <input type="text" inputmode="decimal" id="pau-batx-input" class="grade-input" style="height:38px;" placeholder="Auto curs" />
+              <span id="pau-batx-hint" class="sub-caption">Auto curs</span>
+            </div>
+            <div class="pau-field">
+              <label for="pau-gen-input">Fase General PAU (40%)</label>
+              <input type="text" inputmode="decimal" id="pau-gen-input" class="grade-input" style="height:38px;" value="7,50" />
+              <span class="sub-caption">Mitjana 5 exàmens</span>
+            </div>
+            <div class="pau-field">
+              <label>Matèries Específiques</label>
+              <div style="display:grid;grid-template-columns:1fr auto;gap:5px;margin-bottom:5px;">
+                <input type="text" inputmode="decimal" id="pau-esp1-input" class="grade-input" style="height:32px;" value="8,00" />
+                <select id="pau-esp1-w" class="chart-select" style="padding:2px 6px;"><option value="0.2" selected>&times;0,2</option><option value="0.1">&times;0,1</option></select>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr auto;gap:5px;">
+                <input type="text" inputmode="decimal" id="pau-esp2-input" class="grade-input" style="height:32px;" value="8,00" />
+                <select id="pau-esp2-w" class="chart-select" style="padding:2px 6px;"><option value="0.2" selected>&times;0,2</option><option value="0.1">&times;0,1</option></select>
+              </div>
+            </div>
+            <div class="pau-result-card">
+              <span>Nota d'admissió</span>
+              <strong id="pau-total-score">—</strong>
+              <small id="pau-breakdown-text">Sobre 14,00 punts</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <div class="chart-box-header">
+            <div><h3 class="chart-box-title">Historial cronològic d'apunts i proves (&#128221;)</h3><p class="chart-box-sub">Filtra per assignatura per revisar dates i temaris</p></div>
+            <select id="stats-history-filter" class="chart-select" aria-label="Filtrar historial per assignatura">
+              <option value="all">Totes les assignatures</option>
+            </select>
+          </div>
+          <div id="stats-history-list" class="history-list"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Gestor de Notes &middot; Batxillerat / ESO &middot; Ponderació de curs: 1r (25%) + 2n (30%) + 3r (45%) &middot; 100% autònom
+  </footer>
+
+  <!-- Modal de confirmació -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modal-title" class="modal-title">Confirmar acció</h3>
+      <p id="modal-text" class="modal-text">Estàs segur?</p>
+      <div class="modal-actions">
+        <button type="button" id="modal-cancel" class="btn btn-secondary">Cancel·lar</button>
+        <button type="button" id="modal-confirm" class="btn btn-danger">Sí, confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal d'Apunts / Data -->
+  <div id="memo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 class="modal-title">&#128221; Apunt i Data de la Prova</h3>
+      <p id="memo-modal-sub" class="modal-text">Afegeix la data i el temari.</p>
+      <div class="modal-section">
+        <label class="modal-section-title" for="memo-date-input">Data</label>
+        <input type="date" id="memo-date-input" class="modal-input" />
+      </div>
+      <div class="modal-section">
+        <label class="modal-section-title" for="memo-text-input">Temari / observació</label>
+        <input type="text" id="memo-text-input" class="modal-input" maxlength="80" placeholder="Ex.: Derivades, Tema 3..." />
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="memo-delete-btn" class="btn btn-danger-soft">Esborrar</button>
+        <button type="button" id="memo-cancel-btn" class="btn btn-secondary">Cancel·lar</button>
+        <button type="button" id="memo-save-btn" class="btn btn-primary">Desar apunt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Còpia / Sincronitzar -->
+  <div id="sync-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 class="modal-title">Còpia de Seguretat i Sincronització</h3>
+      <p class="modal-text">Exporta o importa les teves notes, o connecta opcionalment <strong>Google Sheets</strong>.</p>
+
+      <div class="modal-section">
+        <h4 class="modal-section-title">1. Fitxer de còpia (.json)</h4>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" id="btn-export-json" class="btn btn-primary btn-sm">Exportar (.json)</button>
+          <button type="button" id="btn-import-json-trigger" class="btn btn-secondary btn-sm">Importar (.json)</button>
+          <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <h4 class="modal-section-title">2. Codi de transferència ràpida (Base64 UTF-8)</h4>
+        <textarea id="sync-code-box" class="sync-textarea" placeholder="Genera un codi o enganxa el d'un altre dispositiu..."></textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+          <button type="button" id="btn-generate-code" class="btn btn-primary-soft btn-sm">Generar i copiar</button>
+          <button type="button" id="btn-apply-code" class="btn btn-primary btn-sm">Carregar codi</button>
+        </div>
+        <div id="sync-feedback" class="sync-feedback hidden"></div>
+      </div>
+
+      <div class="modal-section" style="background:#f0fdf4;border-color:#bbf7d0;">
+        <h4 class="modal-section-title" style="color:#166534;">3. Google Sheets (Opcional — desactivat per defecte)</h4>
+        <div id="sheets-gas-notice" class="hidden" style="font-size:0.75rem;font-weight:700;color:#059669;margin-bottom:8px;">
+          Mode natiu Google Apps Script detectat.
+        </div>
+        <div id="sheets-external-fields">
+          <label for="sheets-url-input" style="font-size:0.72rem;font-weight:700;color:#334155;">URL Apps Script Web App (<code>/exec</code>)</label>
+          <input type="url" id="sheets-url-input" class="modal-input" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:6px;" />
+        </div>
+        <label for="sheets-token-input" style="font-size:0.72rem;font-weight:700;color:#334155;">PIN / Token (opcional)</label>
+        <input type="password" id="sheets-token-input" class="modal-input" placeholder="Opcional" style="margin-bottom:8px;" />
+        <label style="display:flex;align-items:center;gap:7px;font-size:0.76rem;font-weight:700;color:#1e293b;margin-bottom:10px;cursor:pointer;">
+          <input type="checkbox" id="sheets-autosync-toggle" style="width:16px;height:16px;accent-color:#059669;" />
+          Auto-sincronitzar en editar (debounce 900 ms)
+        </label>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" id="btn-sheets-save-url" class="btn btn-secondary btn-sm">Desar config.</button>
+          <button type="button" id="btn-sheets-push" class="btn btn-primary btn-sm">Desar al núvol</button>
+          <button type="button" id="btn-sheets-load" class="btn btn-primary-soft btn-sm">Carregar del núvol</button>
+          <button type="button" id="btn-sheets-disconnect" class="btn btn-danger-soft btn-sm">Desactivar</button>
+          <button type="button" id="btn-toggle-codegs" class="btn btn-secondary btn-sm">Veure Code.gs</button>
+        </div>
+        <div id="sheets-feedback" class="sync-feedback hidden"></div>
+        <div id="codegs-box" class="hidden" style="margin-top:10px;">
+          <textarea id="codegs-textarea" class="sync-textarea" style="height:150px;" readonly></textarea>
+          <button type="button" id="btn-copy-codegs" class="btn btn-primary-soft btn-sm" style="margin-top:6px;">Copiar Code.gs</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="sync-modal-close" class="btn btn-secondary">Tancar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // 1. CONSTANTS I DEFINICIÓ EXACTA DE LES 10 ASSIGNATURES
+      // =====================================================================
+      const STORAGE_KEY = 'gestor_notes_cat_v8';
+      const SHEETS_CFG_KEY = 'gestor_notes_sheets_v2';
+      const TRIMESTERS = ['t1', 't2', 't3'];
+      const TRIM_WEIGHTS = { t1: 0.25, t2: 0.30, t3: 0.45 };
+      const TRIM_NAMES = { t1: '1r Trimestre (25%)', t2: '2n Trimestre (30%)', t3: '3r Trimestre (45%)' };
+
+      const SUBJECTS = [
+        {
+          id: 'fisica', name: 'Física', abbr: 'FI', area: 'Ciències i Tecnologia',
+          colorBg: '#dbeafe', colorText: '#1d4ed8', type: 'weighted', defaultAttWeight: 10,
+          fields: [
+            { key: 'e1', label: 'Examen 1', defaultWeightPct: 35 },
+            { key: 'e2', label: 'Examen 2', defaultWeightPct: 15 },
+            { key: 'e3', label: 'Examen 3', defaultWeightPct: 50 },
+            { key: 'act', label: 'Actitud', isAtt: true }
+          ]
+        },
+        {
+          id: 'matematiques', name: 'Matemàtiques', abbr: 'MA', area: 'Ciències i Tecnologia',
+          colorBg: '#e0e7ff', colorText: '#4338ca', type: 'weighted', defaultAttWeight: 10,
+          fields: [
+            { key: 'e1', label: 'Examen 1', defaultWeightPct: 35 },
+            { key: 'e2', label: 'Examen 2', defaultWeightPct: 15 },
+            { key: 'e3', label: 'Examen 3', defaultWeightPct: 50 },
+            { key: 'act', label: 'Actitud', isAtt: true }
+          ]
+        },
+        {
+          id: 'quimica', name: 'Química', abbr: 'QU', area: 'Ciències i Tecnologia',
+          colorBg: '#ccfbf1', colorText: '#0f766e', type: 'weighted', defaultAttWeight: 10,
+          fields: [
+            { key: 'e1', label: 'Examen 1', defaultWeightPct: 35 },
+            { key: 'e2', label: 'Examen 2', defaultWeightPct: 15 },
+            { key: 'e3', label: 'Examen 3', defaultWeightPct: 50 },
+            { key: 'act', label: 'Actitud', isAtt: true }
+          ]
+        },
+        {
+          id: 'tecnologia', name: 'Tecnologia', abbr: 'TE', area: 'Ciències i Tecnologia',
+          colorBg: '#e0f2fe', colorText: '#0369a1', type: 'weighted', defaultAttWeight: 10,
+          fields: [
+            { key: 'e1', label: 'Examen 1', defaultWeightPct: 35 },
+            { key: 'e2', label: 'Examen 2', defaultWeightPct: 15 },
+            { key: 'e3', label: 'Examen 3', defaultWeightPct: 50 },
+            { key: 'act', label: 'Actitud', isAtt: true }
+          ]
+        },
+        {
+          id: 'catala', name: 'Català', abbr: 'CA', area: 'Llengües',
+          colorBg: '#fef3c7', colorText: '#b45309', type: 'weighted', defaultAttWeight: 10,
+          fields: [
+            { key: 'e1', label: 'Examen 1', defaultWeightPct: 40 },
+            { key: 'e2', label: 'Examen 2', defaultWeightPct: 60 },
+            { key: 'act', label: 'Actitud', isAtt: true, fullWidth: true }
+          ]
+        },
+        {
+          id: 'castella', name: 'Castellà', abbr: 'CS', area: 'Llengües',
+          colorBg: '#ffedd5', colorText: '#c2410c', type: 'weighted', defaultAttWeight: 10,
+          fields: [
+            { key: 'e1', label: 'Examen 1', defaultWeightPct: 40 },
+            { key: 'e2', label: 'Examen 2', defaultWeightPct: 60 },
+            { key: 'act', label: 'Actitud', isAtt: true, fullWidth: true }
+          ]
+        },
+        {
+          id: 'filosofia', name: 'Filosofia', abbr: 'FL', area: 'Humanitats',
+          colorBg: '#f3e8ff', colorText: '#7e22ce', type: 'weighted', defaultAttWeight: 10,
+          fields: [
+            { key: 'e1', label: 'Examen 1', defaultWeightPct: 40 },
+            { key: 'e2', label: 'Examen 2', defaultWeightPct: 60 },
+            { key: 'act', label: 'Actitud', isAtt: true, fullWidth: true }
+          ]
+        },
+        {
+          id: 'programacio', name: 'Programació', abbr: 'PR', area: 'Ciències i Tecnologia',
+          colorBg: '#dcfce7', colorText: '#15803d', type: 'weighted', defaultAttWeight: 10,
+          fields: [
+            { key: 'e1', label: 'Examen 1', defaultWeightPct: 45 },
+            { key: 'e2', label: 'Examen 2', defaultWeightPct: 45 },
+            { key: 'proj', label: 'Projecte', defaultWeightPct: 5 },
+            { key: 'eproj', label: 'Examen projecte', defaultWeightPct: 5 },
+            { key: 'act', label: 'Actitud', isAtt: true, fullWidth: true }
+          ]
+        },
+        {
+          id: 'ef', name: 'Educació Física', abbr: 'EF', area: 'Educació Física',
+          colorBg: '#fce7f3', colorText: '#be185d', type: 'direct', defaultAttWeight: 0,
+          fields: [
+            { key: 'finalDirect', label: 'Nota Final', weightText: 'Manual' },
+            { key: 'act', label: 'Actitud', isAtt: true, weightText: 'Manual' }
+          ]
+        },
+        {
+          id: 'angles', name: 'Anglès', abbr: 'AN', area: 'Llengües',
+          colorBg: '#e0f2fe', colorText: '#1e40af', type: 'english', defaultAttWeight: 10, spanFull: true,
+          fields: [
+            { key: 'r1', label: 'Reading 1', defaultWeightPct: 100 / 30, skill: 'Reading' },
+            { key: 'r2', label: 'Reading 2', defaultWeightPct: 100 / 30, skill: 'Reading' },
+            { key: 'r3', label: 'Reading 3', defaultWeightPct: 100 / 30, skill: 'Reading' },
+            { key: 'list', label: 'Listening', defaultWeightPct: 10, skill: 'Listening' },
+            { key: 'speak', label: 'Speaking', defaultWeightPct: 10, skill: 'Speaking' },
+            { key: 'w1', label: 'Writing 1', defaultWeightPct: 10, skill: 'Writing' },
+            { key: 'w2', label: 'Writing 2', defaultWeightPct: 10, skill: 'Writing' },
+            { key: 'uoe', label: 'Trimestral: Use of English', defaultWeightPct: 20, skill: 'Use of English' },
+            { key: 'tread', label: 'Trimestral: Reading', defaultWeightPct: 20, skill: 'Reading' },
+            { key: 'act', label: 'Actitud', isAtt: true }
+          ]
+        }
+      ];
+
+      const CODE_GS_SNIPPET = [
+        'const REQUIRED_PIN = ""; // Opcional: posa un PIN',
+        'function doGet(e) {',
+        '  const pin = (e && e.parameter && e.parameter.pin) || "";',
+        '  if (REQUIRED_PIN && pin !== REQUIRED_PIN) return out({ ok: false, error: "AUTH" });',
+        '  const sh = getSheet("Dades");',
+        '  const raw = sh.getRange("A1").getValue();',
+        '  return out({ ok: true, data: raw ? JSON.parse(raw) : null });',
+        '}',
+        'function doPost(e) {',
+        '  const body = JSON.parse(e.postData.contents || "{}");',
+        '  if (REQUIRED_PIN && body.pin !== REQUIRED_PIN) return out({ ok: false, error: "AUTH" });',
+        '  if (body.action === "load") {',
+        '    const raw = getSheet("Dades").getRange("A1").getValue();',
+        '    return out({ ok: true, data: raw ? JSON.parse(raw) : null });',
+        '  }',
+        '  getSheet("Dades").getRange("A1").setValue(JSON.stringify(body.data || {}));',
+        '  if (Array.isArray(body.summary) && body.summary.length) {',
+        '    const sr = getSheet("Resum"); sr.clear();',
+        '    sr.getRange(1, 1, body.summary.length, body.summary[0].length).setValues(body.summary);',
+        '  }',
+        '  return out({ ok: true });',
+        '}',
+        'function getSheet(name) {',
+        '  const ss = SpreadsheetApp.getActiveSpreadsheet();',
+        '  return ss.getSheetByName(name) || ss.insertSheet(name);',
+        '}',
+        'function out(obj) {',
+        '  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);',
+        '}'
+      ].join('\n');
+
+      // =====================================================================
+      // 2. HELPERS SEGURS (Emmagatzematge, Escapat HTML, Format i Parsing)
+      // =====================================================================
+      const IS_GAS_NATIVE = (typeof google !== 'undefined' && google && google.script && google.script.run);
+      const storageMeta = { mode: 'local', ram: {}, bannerDismissed: false };
+      let saveTimer = null;
+      let sheetsDebounceTimer = null;
+      let sheetsCfg = { url: '', token: '', autoSync: false };
+
+      function escapeHtml(str) {
+        return String(str === null || str === undefined ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeGetStorage(key) {
+        try {
+          if (window.localStorage) {
+            const v = window.localStorage.getItem(key);
+            storageMeta.mode = 'local';
+            if (v !== null) return v;
+          }
+        } catch (e) {}
+        try {
+          if (window.sessionStorage) {
+            const v = window.sessionStorage.getItem(key);
+            if (storageMeta.mode !== 'local') storageMeta.mode = 'session';
+            if (v !== null) return v;
+          }
+        } catch (e) {}
+        try {
+          if (typeof window.name === 'string' && window.name.indexOf('GN8:') === 0) {
+            const obj = JSON.parse(window.name.slice(4));
+            if (obj && Object.prototype.hasOwnProperty.call(obj, key)) {
+              if (storageMeta.mode !== 'local' && storageMeta.mode !== 'session') storageMeta.mode = 'window';
+              return obj[key];
+            }
+          }
+        } catch (e) {}
+        if (Object.prototype.hasOwnProperty.call(storageMeta.ram, key)) return storageMeta.ram[key];
+        return null;
+      }
+
+      function safeSetStorage(key, valueStr) {
+        storageMeta.ram[key] = valueStr;
+        let saved = false;
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(key, valueStr);
+            storageMeta.mode = 'local';
+            saved = true;
+          }
+        } catch (e) {}
+        if (!saved) {
+          try {
+            if (window.sessionStorage) {
+              window.sessionStorage.setItem(key, valueStr);
+              storageMeta.mode = 'session';
+              saved = true;
+            }
+          } catch (e) {}
+        }
+        if (!saved) {
+          try {
+            let bag = {};
+            if (typeof window.name === 'string' && window.name.indexOf('GN8:') === 0) {
+              bag = JSON.parse(window.name.slice(4)) || {};
+            }
+            bag[key] = valueStr;
+            window.name = 'GN8:' + JSON.stringify(bag);
+            storageMeta.mode = 'window';
+            saved = true;
+          } catch (e) {
+            storageMeta.mode = 'memory';
+          }
+        }
+        updateStorageUI();
+      }
+
+      function updateStorageUI() {
+        const banner = document.getElementById('sandbox-banner');
+        const pill = document.getElementById('autosave-pill');
+        const label = document.getElementById('autosave-label');
+        const restricted = storageMeta.mode !== 'local';
+        if (banner) banner.classList.toggle('hidden', !restricted || storageMeta.bannerDismissed);
+        if (pill && label && !pill.classList.contains('saving')) {
+          pill.classList.toggle('fallback-mode', restricted);
+          label.textContent = restricted ? 'Memòria temporal' : 'Desat local';
+        }
+      }
+
+      function showDiagnostic(errMsg) {
+        const box = document.getElementById('diagnostic-box');
+        if (!box) return;
+        box.innerHTML = 'Error intern: ' + escapeHtml(errMsg);
+        box.classList.remove('hidden');
+      }
+
+      function parseGrade(raw) {
+        if (raw === null || raw === undefined) return { empty: true, valid: true, value: null };
+        const trimmed = String(raw).trim();
+        if (trimmed === '') return { empty: true, valid: true, value: null };
+        const norm = trimmed.replace(',', '.');
+        if (!/^-?\d*(\.\d*)?$/.test(norm) || norm === '.' || norm === '-' || norm === '-.') {
+          return { empty: false, valid: false, value: null };
+        }
+        const n = parseFloat(norm);
+        if (!Number.isFinite(n)) return { empty: false, valid: false, value: null };
+        return { empty: false, valid: (n >= 0 && n <= 10), value: Math.max(0, Math.min(10, n)) };
+      }
+
+      function formatExact(num) {
+        return (num !== null && num !== undefined && Number.isFinite(num)) ? num.toFixed(2).replace('.', ',') : '—';
+      }
+
+      function formatDisplay(num, allowRound) {
+        if (num === null || num === undefined || !Number.isFinite(num)) return '—';
+        if (allowRound && state.settings.bulletinMode) return String(Math.round(num));
+        return num.toFixed(2).replace('.', ',');
+      }
+
+      function formatPct(num) {
+        if (!Number.isFinite(num)) return '0%';
+        if (Math.abs(num - (100 / 30)) < 0.02) return '1/30';
+        return String(Math.round(num * 100) / 100).replace('.', ',') + '%';
+      }
+
+      function getLevel(num) {
+        if (num === null || num === undefined || !Number.isFinite(num)) return { cls: '', label: '' };
+        const v = state.settings.bulletinMode ? Math.round(num) : num;
+        if (v < 5) return { cls: 'lvl-insuf', label: 'Insuficient' };
+        if (v < 6) return { cls: 'lvl-suf', label: 'Suficient' };
+        if (v < 7) return { cls: 'lvl-be', label: 'Bé' };
+        if (v < 8.5) return { cls: 'lvl-not', label: 'Notable' };
+        return { cls: 'lvl-exc', label: 'Excel·lent' };
+      }
+
+      function applyLevelClass(el, num) {
+        if (!el) return;
+        el.classList.remove('lvl-insuf', 'lvl-suf', 'lvl-be', 'lvl-not', 'lvl-exc');
+        const info = getLevel(num);
+        if (info.cls) el.classList.add(info.cls);
+      }
+
+      function pillClass(num) {
+        const info = getLevel(num);
+        return info.cls || 'pill-neutral';
+      }
+
+      function barColor(num) {
+        if (num === null || !Number.isFinite(num)) return '#94a3b8';
+        if (num < 5) return '#dc2626';
+        if (num < 6) return '#ea580c';
+        if (num < 7) return '#ca8a04';
+        if (num < 8.5) return '#059669';
+        return '#2563eb';
+      }
+
+      // =====================================================================
+      // 3. ESTAT I CÀLCULS
+      // =====================================================================
+      let activeTab = 't1';
+      let activeFilter = 'all';
+      let pendingModalAction = null;
+      let activeMemoCtx = null;
+      let simData = null;
+      const simUi = {
+        scope: 'all', attMode: 'pending', globalExam: 7.0, globalAtt: 8.0,
+        activePreset: '', subjectExamValues: {}, subjectAttValues: {}, trimOverrides: {}
+      };
+
+      function defaultWeights() {
+        const map = {};
+        for (let i = 0; i < SUBJECTS.length; i++) {
+          const s = SUBJECTS[i];
+          if (s.type === 'direct') continue;
+          const fw = {};
+          for (let f = 0; f < s.fields.length; f++) {
+            if (!s.fields[f].isAtt) fw[s.fields[f].key] = s.fields[f].defaultWeightPct;
+          }
+          map[s.id] = { att: s.defaultAttWeight, fields: fw };
+        }
+        return map;
+      }
+
+      function createEmptyState() {
+        const data = {
+          t1: {}, t2: {}, t3: {},
+          memos: { t1: {}, t2: {}, t3: {} },
+          settings: {
+            colorsEnabled: true,
+            bulletinMode: false,
+            englishBonusMode: 'after',
+            customWeights: defaultWeights(),
+            subjectGoals: {},
+            collapsedCards: {}
+          }
+        };
+        for (let i = 0; i < SUBJECTS.length; i++) {
+          const s = SUBJECTS[i];
+          data.settings.subjectGoals[s.id] = 7.5;
+          for (let t = 0; t < TRIMESTERS.length; t++) {
+            const tk = TRIMESTERS[t];
+            data[tk][s.id] = {};
+            data.memos[tk][s.id] = {};
+            for (let f = 0; f < s.fields.length; f++) {
+              data[tk][s.id][s.fields[f].key] = '';
+            }
+          }
+        }
+        return data;
+      }
+
+      function loadState() {
+        const base = createEmptyState();
+        const raw = safeGetStorage(STORAGE_KEY);
+        if (!raw) return base;
+        try {
+          const p = JSON.parse(raw);
+          if (!p || typeof p !== 'object') return base;
+          for (let t = 0; t < TRIMESTERS.length; t++) {
+            const tk = TRIMESTERS[t];
+            if (p[tk]) {
+              for (let i = 0; i < SUBJECTS.length; i++) {
+                const s = SUBJECTS[i];
+                if (p[tk][s.id]) {
+                  for (let f = 0; f < s.fields.length; f++) {
+                    const fk = s.fields[f].key;
+                    if (typeof p[tk][s.id][fk] === 'string') base[tk][s.id][fk] = p[tk][s.id][fk];
+                  }
+                }
+                if (p.memos && p.memos[tk] && p.memos[tk][s.id]) base.memos[tk][s.id] = p.memos[tk][s.id];
+              }
+            }
+          }
+          if (p.settings) {
+            if (typeof p.settings.colorsEnabled === 'boolean') base.settings.colorsEnabled = p.settings.colorsEnabled;
+            if (typeof p.settings.bulletinMode === 'boolean') base.settings.bulletinMode = p.settings.bulletinMode;
+            if (p.settings.englishBonusMode === 'before' || p.settings.englishBonusMode === 'after') base.settings.englishBonusMode = p.settings.englishBonusMode;
+            if (p.settings.collapsedCards) base.settings.collapsedCards = p.settings.collapsedCards;
+            if (p.settings.subjectGoals) {
+              Object.keys(base.settings.subjectGoals).forEach(function (k) {
+                const v = Number(p.settings.subjectGoals[k]);
+                if (Number.isFinite(v) && v >= 5 && v <= 10) base.settings.subjectGoals[k] = v;
+              });
+            }
+            if (p.settings.customWeights) {
+              Object.keys(base.settings.customWeights).forEach(function (id) {
+                const cw = p.settings.customWeights[id];
+                if (!cw) return;
+                if (Number.isFinite(cw.att)) base.settings.customWeights[id].att = Math.max(0, Math.min(100, cw.att));
+                if (cw.fields) {
+                  Object.keys(base.settings.customWeights[id].fields).forEach(function (fk) {
+                    const fv = Number(cw.fields[fk]);
+                    if (Number.isFinite(fv)) base.settings.customWeights[id].fields[fk] = Math.max(0, Math.min(100, fv));
+                  });
+                }
+              });
+            }
+          }
+        } catch (e) { return base; }
+        return base;
+      }
+
+      let state = loadState();
+
+      function saveState(skipCloud) {
+        const pill = document.getElementById('autosave-pill');
+        const label = document.getElementById('autosave-label');
+        if (pill && label) { pill.classList.add('saving'); label.textContent = 'Desant...'; }
+        safeSetStorage(STORAGE_KEY, JSON.stringify(state));
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(function () {
+          if (pill) pill.classList.remove('saving');
+          updateStorageUI();
+        }, 260);
+        if (!skipCloud && sheetsCfg.autoSync && isSheetsConfigured()) {
+          scheduleCloudSave();
+        }
+      }
+
+      function getGoal(subId) {
+        const v = state.settings.subjectGoals[subId];
+        return (typeof v === 'number' && Number.isFinite(v)) ? v : 7.5;
+      }
+
+      function getSubWeights(sub) {
+        return sub.type === 'direct' ? null : state.settings.customWeights[sub.id];
+      }
+
+      function findSubject(id) {
+        for (let i = 0; i < SUBJECTS.length; i++) {
+          if (SUBJECTS[i].id === id) return SUBJECTS[i];
+        }
+        return null;
+      }
+
+      function computeTargets(sub, wMap, sumFilled, wFilled, wRem, attVal, bonusRate) {
+        if (wRem <= 0.0001 || wFilled <= 0.0001) return null;
+        const totW = wFilled + wRem;
+        const attShare = (wMap ? wMap.att : 10) / 100;
+        const examShare = 1 - attShare;
+        const assumedAtt = attVal !== null ? attVal : 7.0;
+        const goal = getGoal(sub.id);
+        const list = [5.0, 7.0, 8.5, goal].map(function (t) {
+          if (examShare <= 0.0001) return { goal: t, needed: 0 };
+          let reqE;
+          if (sub.type === 'english') {
+            const mult = 1 + (bonusRate || 0);
+            if (state.settings.englishBonusMode === 'before') {
+              reqE = (t - attShare * assumedAtt) / (examShare * mult);
+            } else {
+              reqE = ((t / mult) - attShare * assumedAtt) / examShare;
+            }
+          } else {
+            reqE = (t - attShare * assumedAtt) / examShare;
+          }
+          return { goal: t, needed: (reqE * totW - sumFilled) / wRem };
+        });
+        return { assumedAttUsed: attVal === null, targets: list };
+      }
+
+      function computeSubject(sub, sData) {
+        const parsed = {};
+        let hasAny = false;
+        for (let i = 0; i < sub.fields.length; i++) {
+          const fk = sub.fields[i].key;
+          const p = parseGrade(sData ? sData[fk] : '');
+          parsed[fk] = p;
+          if (!p.empty) hasAny = true;
+        }
+
+        if (sub.type === 'direct') {
+          const dVal = (!parsed.finalDirect.empty && parsed.finalDirect.value !== null) ? parsed.finalDirect.value : null;
+          const aVal = (!parsed.act.empty && parsed.act.value !== null) ? parsed.act.value : null;
+          return {
+            hasAny: hasAny, noAtt: dVal, finalVal: dVal, attVal: aVal, hasAtt: aVal !== null,
+            status: hasAny ? 'direct' : 'empty', statusText: hasAny ? 'Entrada directa' : 'Sense notes',
+            parsedFields: parsed, simulator: null
+          };
+        }
+
+        const wMap = getSubWeights(sub);
+        const attShare = (wMap ? wMap.att : 10) / 100;
+        const examShare = 1 - attShare;
+        let wSum = 0, wUsed = 0, wRem = 0, totExams = 0, filledExams = 0;
+
+        for (let i = 0; i < sub.fields.length; i++) {
+          const f = sub.fields[i];
+          if (f.isAtt) continue;
+          totExams++;
+          const fw = (wMap && Number.isFinite(wMap.fields[f.key])) ? wMap.fields[f.key] : f.defaultWeightPct;
+          const pf = parsed[f.key];
+          if (!pf.empty && pf.value !== null) {
+            wSum += pf.value * fw;
+            wUsed += fw;
+            filledExams++;
+          } else {
+            wRem += fw;
+          }
+        }
+
+        const attVal = (!parsed.act.empty && parsed.act.value !== null) ? parsed.act.value : null;
+        const hasAtt = attVal !== null;
+        const noAtt = wUsed > 0 ? (wSum / wUsed) : null;
+
+        if (sub.type === 'english') {
+          let bonusRate = 0;
+          let bonusLabel = 'Sense bonus (0%)';
+          if (hasAtt) {
+            if (attVal >= 8.5) { bonusRate = 0.25; bonusLabel = 'Bonus +25% (Actitud ≥ 8,5)'; }
+            else if (attVal > 6.5) { bonusRate = 0.15; bonusLabel = 'Bonus +15% (Actitud > 6,5)'; }
+          }
+          let rawA = null, capA = null, rawB = null, capB = null;
+          if (noAtt !== null) {
+            if (hasAtt) {
+              rawA = (noAtt * examShare + attVal * attShare) * (1 + bonusRate);
+              capA = Math.min(10, rawA);
+              rawB = (noAtt * (1 + bonusRate) * examShare) + (attVal * attShare);
+              capB = Math.min(10, rawB);
+            } else {
+              rawA = noAtt; capA = noAtt; rawB = noAtt; capB = noAtt;
+            }
+          }
+          const finalVal = state.settings.englishBonusMode === 'before' ? capB : capA;
+          const st = !hasAny ? 'empty' : ((filledExams === totExams && hasAtt) ? 'definitive' : 'provisional');
+          return {
+            hasAny: hasAny, noAtt: noAtt, finalVal: finalVal, attVal: attVal, hasAtt: hasAtt,
+            bonusRate: bonusRate, bonusLabel: bonusLabel, rawOptA: rawA, cappedOptA: capA, rawOptB: rawB, cappedOptB: capB,
+            status: st, statusText: !hasAny ? 'Sense notes' : (st === 'definitive' ? 'Definitiva' : 'Provisional'),
+            parsedFields: parsed,
+            simulator: computeTargets(sub, wMap, wSum, wUsed, wRem, attVal, bonusRate)
+          };
+        }
+
+        const finalVal = noAtt !== null ? (hasAtt ? (noAtt * examShare + attVal * attShare) : noAtt) : null;
+        const st = !hasAny ? 'empty' : ((filledExams === totExams && hasAtt) ? 'definitive' : 'provisional');
+        return {
+          hasAny: hasAny, noAtt: noAtt, finalVal: finalVal, attVal: attVal, hasAtt: hasAtt,
+          status: st, statusText: !hasAny ? 'Sense notes' : (st === 'definitive' ? 'Definitiva' : 'Provisional'),
+          parsedFields: parsed,
+          simulator: computeTargets(sub, wMap, wSum, wUsed, wRem, attVal, 0)
+        };
+      }
+
+      // =====================================================================
+      // 4. CONSTRUCCIÓ DEL DOM DE LES 10 ASSIGNATURES
+      // =====================================================================
+      function describeSubject(sub) {
+        if (sub.type === 'direct') return 'Entrada directa de Nota Final i Actitud';
+        const wMap = getSubWeights(sub);
+        const parts = [];
+        for (let i = 0; i < sub.fields.length; i++) {
+          const f = sub.fields[i];
+          if (f.isAtt) continue;
+          const w = (wMap && Number.isFinite(wMap.fields[f.key])) ? wMap.fields[f.key] : f.defaultWeightPct;
+          parts.push(f.label + ' (' + formatPct(w) + ')');
+        }
+        return parts.join(', ') + ' + Actitud (' + formatPct(wMap ? wMap.att : 10) + ')';
+      }
+
+      function buildSubjectsDOM() {
+        const grid = document.getElementById('subjects-grid');
+        if (!grid) return;
+        let html = '';
+
+        for (let i = 0; i < SUBJECTS.length; i++) {
+          const sub = SUBJECTS[i];
+          const isEng = sub.type === 'english';
+          const isDir = sub.type === 'direct';
+          const collapsed = !!state.settings.collapsedCards[sub.id];
+          const wMap = getSubWeights(sub);
+          const goal = getGoal(sub.id);
+
+          html += '<article class="subject-card' + (sub.spanFull ? ' span-full' : '') + (collapsed ? ' collapsed' : '') + '" id="card-' + sub.id + '">';
+          html += '  <div class="subject-header" data-toggle-card="' + sub.id + '">';
+          html += '    <div class="subject-title-wrap">';
+          html += '      <div class="subject-badge-icon" style="background:' + sub.colorBg + ';color:' + sub.colorText + ';">' + sub.abbr + '</div>';
+          html += '      <div style="min-width:0;">';
+          html += '        <div class="subject-name-row"><h2 class="subject-name">' + escapeHtml(sub.name) + '</h2><span id="status-' + sub.id + '" class="status-pill status-empty">Sense notes</span></div>';
+          html += '        <p id="desc-' + sub.id + '" class="subject-desc">' + escapeHtml(describeSubject(sub)) + '</p>';
+          html += '      </div>';
+          html += '    </div>';
+          html += '    <div class="header-right-tools">';
+          html += '      <span id="header-mini-grade-' + sub.id + '" class="mini-final-badge">—</span>';
+          html += '      <button type="button" class="icon-action-btn goal-btn" data-toggle-goal="' + sub.id + '">&#127919; <span id="goal-btn-val-' + sub.id + '">' + goal.toFixed(1).replace('.', ',') + '</span></button>';
+          if (!isDir) html += '      <button type="button" class="icon-action-btn" data-toggle-weights="' + sub.id + '">&#9881; Pesos</button>';
+          html += '      <span class="chevron-icon">&#9660;</span>';
+          html += '    </div>';
+          html += '  </div>';
+
+          html += '  <div class="subject-collapsible-body"><div class="subject-body">';
+
+          // Editor objectiu
+          html += '    <div id="goal-panel-' + sub.id + '" class="goal-editor-panel hidden">';
+          html += '      <span style="font-size:0.74rem;font-weight:800;color:#5b21b6;">&#127919; Objectiu personal:</span>';
+          html += '      <div class="goal-quick-chips">';
+          [5.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0].forEach(function (gv) {
+            html += '<button type="button" class="goal-chip' + (Math.abs(goal - gv) < 0.05 ? ' active' : '') + '" data-set-goal-sub="' + sub.id + '" data-set-goal-val="' + gv + '">' + gv.toFixed(1).replace('.', ',') + '</button>';
+          });
+          html += '      </div></div>';
+
+          // Barra progrés objectiu
+          html += '    <div class="goal-progress-bar-wrap"><div class="goal-progress-top"><span id="goal-prog-label-' + sub.id + '">Objectiu (' + goal.toFixed(1).replace('.', ',') + ')</span><span id="goal-prog-pct-' + sub.id + '" style="color:#6d28d9;">—</span></div><div class="goal-track"><div id="goal-prog-fill-' + sub.id + '" class="goal-fill" style="width:0%;background:#7c3aed;"></div></div></div>';
+
+          // Editor pesos
+          if (!isDir && wMap) {
+            html += '    <div id="weights-panel-' + sub.id + '" class="weights-editor hidden">';
+            html += '      <div class="weights-editor-header"><span class="weights-editor-title">Pesos (%) de ' + escapeHtml(sub.name) + '</span><div style="display:flex;gap:6px;align-items:center;"><span id="weights-sum-' + sub.id + '" class="weight-sum-badge" style="background:var(--lvl-not-bg);color:var(--lvl-not-text);">Proves: 100%</span><button type="button" class="btn btn-secondary btn-sm" data-reset-weights="' + sub.id + '">Restaurar</button></div></div>';
+            html += '      <div class="weights-grid">';
+            for (let f = 0; f < sub.fields.length; f++) {
+              const fld = sub.fields[f];
+              if (fld.isAtt) continue;
+              const curW = Math.round(wMap.fields[fld.key] * 100) / 100;
+              html += '<div class="weight-edit-item"><label>' + escapeHtml(fld.label) + '</label><div class="weight-input-wrap"><input id="winput-' + sub.id + '-' + fld.key + '" class="weight-input" type="text" inputmode="decimal" data-w-subject="' + sub.id + '" data-w-field="' + fld.key + '" value="' + String(curW).replace('.', ',') + '" /><span>%</span></div></div>';
+            }
+            html += '<div class="weight-edit-item"><label>Actitud</label><div class="weight-input-wrap"><input id="winput-' + sub.id + '-att" class="weight-input" type="text" inputmode="decimal" data-w-subject="' + sub.id + '" data-w-field="att" value="' + String(wMap.att).replace('.', ',') + '" /><span>%</span></div></div>';
+            html += '      </div></div>';
+          }
+
+          // Inputs de notes
+          html += '    <div class="inputs-grid' + (isEng ? ' english-grid' : '') + '">';
+          for (let f = 0; f < sub.fields.length; f++) {
+            const fld = sub.fields[f];
+            const inpId = 'inp-' + sub.id + '-' + fld.key;
+            const wTxt = isDir ? fld.weightText : (fld.isAtt ? formatPct(wMap ? wMap.att : 10) : formatPct(wMap ? wMap.fields[fld.key] : fld.defaultWeightPct));
+            html += '      <div class="' + (fld.fullWidth ? 'field-full' : '') + '">';
+            html += '        <div class="field-top"><label class="field-label" for="' + inpId + '">' + escapeHtml(fld.label) + '</label><div class="field-meta-right">';
+            if (!fld.isAtt) html += '<button type="button" id="memo-btn-' + sub.id + '-' + fld.key + '" class="note-memo-btn" data-open-memo-sub="' + sub.id + '" data-open-memo-field="' + fld.key + '" title="Data i temari">&#128221;</button>';
+            html += '<span id="wtag-' + sub.id + '-' + fld.key + '" class="weight-tag' + (fld.isAtt ? ' att' : '') + '">' + escapeHtml(wTxt) + '</span></div></div>';
+            html += '        <input id="' + inpId + '" class="grade-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0 – 10" data-subject="' + sub.id + '" data-field="' + fld.key + '" />';
+            if (!fld.isAtt) html += '<span id="memo-tag-' + sub.id + '-' + fld.key + '" class="memo-preview-tag hidden"></span>';
+            html += '      </div>';
+          }
+          html += '    </div>';
+
+          // Bonus Anglès
+          if (isEng) {
+            html += '    <div class="english-bonus-strip"><div class="english-bonus-info">Bonus: <span id="eng-bonus-badge" class="english-bonus-badge pill-neutral">Sense bonus (0%)</span></div><div class="english-mode-switch"><button type="button" id="eng-btn-after" class="english-mode-btn active" data-eng-mode="after">Oficial: Opció A</button><button type="button" id="eng-btn-before" class="english-mode-btn" data-eng-mode="before">Oficial: Opció B</button></div></div>';
+          }
+
+          // Simulador "Quina nota necessito?"
+          if (!isDir) {
+            html += '    <div id="sim-box-' + sub.id + '" class="simulator-box hidden"><div class="simulator-header"><span class="simulator-title">&#127919; Quina nota necessito?</span><span id="sim-sub-' + sub.id + '" class="simulator-sub"></span></div><div class="simulator-targets"><div class="sim-target-pill"><span class="sim-target-goal">5,00 (Aprovar)</span><span id="sim-5-' + sub.id + '" class="sim-target-val">—</span></div><div class="sim-target-pill"><span class="sim-target-goal">7,00 (Notable)</span><span id="sim-7-' + sub.id + '" class="sim-target-val">—</span></div><div class="sim-target-pill"><span class="sim-target-goal">8,50 (Exc.)</span><span id="sim-85-' + sub.id + '" class="sim-target-val">—</span></div><div class="sim-target-pill goal-pill-highlight"><span id="sim-goal-label-' + sub.id + '" class="sim-target-goal">Obj.</span><span id="sim-goal-' + sub.id + '" class="sim-target-val">—</span></div></div></div>';
+          }
+
+          html += '  </div>';
+
+          // Peu resultats
+          if (isEng) {
+            html += '  <div class="subject-footer english-footer">';
+            html += '    <div id="box-noatt-' + sub.id + '" class="result-box"><span class="result-title">Sense actitud</span><div class="result-number"><span id="val-noatt-' + sub.id + '">—</span><span id="lvl-noatt-' + sub.id + '" class="result-level-badge hidden"></span></div><span id="note-noatt-' + sub.id + '" class="result-note">Proves</span></div>';
+            html += '    <div id="box-eng-a" class="result-box option-selectable option-selected" data-eng-mode="after"><div class="option-header-row"><span class="result-title">Opció A · Bonus després</span><span id="tag-eng-a" class="option-active-tag">Oficial</span></div><div class="result-number"><span id="val-eng-a">—</span><span id="lvl-eng-a" class="result-level-badge hidden"></span></div><span id="note-eng-a" class="result-note">(90% + 10%) × bonus</span></div>';
+            html += '    <div id="box-eng-b" class="result-box option-selectable" data-eng-mode="before"><div class="option-header-row"><span class="result-title">Opció B · Bonus abans</span><span id="tag-eng-b" class="option-inactive-tag">Alternativa</span></div><div class="result-number"><span id="val-eng-b">—</span><span id="lvl-eng-b" class="result-level-badge hidden"></span></div><span id="note-eng-b" class="result-note">90% (×bonus) + 10%</span></div>';
+            html += '  </div>';
+          } else {
+            html += '  <div class="subject-footer">';
+            html += '    <div id="box-noatt-' + sub.id + '" class="result-box"><span class="result-title">' + (isDir ? 'Nota Directa' : 'Sense actitud') + '</span><div class="result-number"><span id="val-noatt-' + sub.id + '">—</span><span id="lvl-noatt-' + sub.id + '" class="result-level-badge hidden"></span></div><span id="note-noatt-' + sub.id + '" class="result-note">—</span></div>';
+            html += '    <div id="box-final-' + sub.id + '" class="result-box"><span class="result-title">' + (isDir ? 'Nota Final' : 'Amb actitud') + '</span><div class="result-number"><span id="val-final-' + sub.id + '">—</span><span id="lvl-final-' + sub.id + '" class="result-level-badge hidden"></span></div><span id="note-final-' + sub.id + '" class="result-note">—</span></div>';
+            html += '  </div>';
+          }
+
+          html += '  </div></article>';
+        }
+
+        grid.innerHTML = html;
+      }
+
+      function syncInputsFromState() {
+        const tData = state[activeTab];
+        if (!tData) return;
+        for (let i = 0; i < SUBJECTS.length; i++) {
+          const sub = SUBJECTS[i];
+          const card = document.getElementById('card-' + sub.id);
+          if (card) card.classList.toggle('collapsed', !!state.settings.collapsedCards[sub.id]);
+          for (let f = 0; f < sub.fields.length; f++) {
+            const fk = sub.fields[f].key;
+            const inp = document.getElementById('inp-' + sub.id + '-' + fk);
+            if (inp && document.activeElement !== inp) inp.value = tData[sub.id][fk] || '';
+            const mBtn = document.getElementById('memo-btn-' + sub.id + '-' + fk);
+            const mTag = document.getElementById('memo-tag-' + sub.id + '-' + fk);
+            const mObj = state.memos[activeTab] && state.memos[activeTab][sub.id] && state.memos[activeTab][sub.id][fk];
+            const hasM = !!(mObj && (mObj.date || mObj.text));
+            if (mBtn) mBtn.classList.toggle('has-memo', hasM);
+            if (mTag) {
+              if (hasM) {
+                const pts = [];
+                if (mObj.date) pts.push(mObj.date.split('-').reverse().join('/'));
+                if (mObj.text) pts.push(mObj.text);
+                mTag.textContent = pts.join(' · ');
+                mTag.classList.remove('hidden');
+              } else {
+                mTag.classList.add('hidden');
+              }
+            }
+          }
+        }
+      }
+
+      function formatSimNeeded(v) {
+        if (v === null || !Number.isFinite(v)) return { text: '—', cls: '' };
+        if (v <= 0) return { text: 'Assolit ✓', cls: 'sim-ok' };
+        if (v > 10) return { text: '>10', cls: 'sim-impossible' };
+        return { text: v.toFixed(2).replace('.', ','), cls: v >= 8.5 ? 'sim-hard' : '' };
+      }
+
+      function setBadge(id, num) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (num === null || !Number.isFinite(num)) { el.classList.add('hidden'); return; }
+        el.textContent = getLevel(num).label;
+        el.classList.remove('hidden');
+      }
+
+      function updateTrimesterUI() {
+        const tData = state[activeTab];
+        if (!tData) return;
+        let sumF = 0, cntF = 0, sumA = 0, cntA = 0, evalCnt = 0, passCnt = 0;
+        let cAll = SUBJECTS.length, cPend = 0, cFail = 0, cPass = 0;
+
+        for (let i = 0; i < SUBJECTS.length; i++) {
+          const sub = SUBJECTS[i];
+          const r = computeSubject(sub, tData[sub.id]);
+          if (r.hasAny) evalCnt++;
+          if (r.attVal !== null) { sumA += r.attVal; cntA++; }
+          if (r.finalVal !== null) {
+            const eff = state.settings.bulletinMode ? Math.round(r.finalVal) : r.finalVal;
+            sumF += eff; cntF++;
+            if (eff >= 5) passCnt++;
+          }
+
+          const stEl = document.getElementById('status-' + sub.id);
+          if (stEl) { stEl.className = 'status-pill status-' + r.status; stEl.textContent = r.statusText; }
+
+          const mini = document.getElementById('header-mini-grade-' + sub.id);
+          if (mini) { mini.textContent = formatDisplay(r.finalVal, true); applyLevelClass(mini, r.finalVal); }
+
+          const goal = getGoal(sub.id);
+          const gBtnVal = document.getElementById('goal-btn-val-' + sub.id);
+          const gLbl = document.getElementById('goal-prog-label-' + sub.id);
+          const gPct = document.getElementById('goal-prog-pct-' + sub.id);
+          const gFill = document.getElementById('goal-prog-fill-' + sub.id);
+          if (gBtnVal) gBtnVal.textContent = goal.toFixed(1).replace('.', ',');
+          if (gLbl) gLbl.textContent = 'Objectiu (' + goal.toFixed(1).replace('.', ',') + ')';
+          if (gPct && gFill) {
+            if (r.finalVal === null) { gPct.textContent = '—'; gFill.style.width = '0%'; }
+            else {
+              gFill.style.width = Math.min(100, Math.max(0, (r.finalVal / goal) * 100)).toFixed(1) + '%';
+              if (r.finalVal >= goal) { gPct.textContent = 'Assolit!'; gFill.style.backgroundColor = '#059669'; }
+              else { gPct.textContent = 'Falten ' + (goal - r.finalVal).toFixed(2).replace('.', ','); gFill.style.backgroundColor = '#7c3aed'; }
+            }
+          }
+
+          for (let f = 0; f < sub.fields.length; f++) {
+            const fk = sub.fields[f].key;
+            const inp = document.getElementById('inp-' + sub.id + '-' + fk);
+            const pf = r.parsedFields[fk];
+            if (inp && pf) {
+              inp.classList.toggle('invalid', !pf.valid);
+              applyLevelClass(inp, pf.valid ? pf.value : null);
+            }
+          }
+
+          const simBox = document.getElementById('sim-box-' + sub.id);
+          if (simBox) {
+            if (r.simulator) {
+              simBox.classList.remove('hidden');
+              document.getElementById('sim-sub-' + sub.id).textContent = r.simulator.assumedAttUsed ? '(Actitud 7,0 sup.)' : '(Actitud ' + formatExact(r.attVal) + ')';
+              const ids = ['sim-5-', 'sim-7-', 'sim-85-', 'sim-goal-'];
+              r.simulator.targets.forEach(function (tObj, idx) {
+                const f = formatSimNeeded(tObj.needed);
+                const el = document.getElementById(ids[idx] + sub.id);
+                if (el) { el.textContent = f.text; el.className = 'sim-target-val ' + f.cls; }
+              });
+              document.getElementById('sim-goal-label-' + sub.id).textContent = 'Obj. ' + goal.toFixed(1).replace('.', ',');
+            } else {
+              simBox.classList.add('hidden');
+            }
+          }
+
+          const exHint = function (v) { return (state.settings.bulletinMode && v !== null) ? ' (ex: ' + formatExact(v) + ')' : ''; };
+          document.getElementById('val-noatt-' + sub.id).textContent = formatDisplay(r.noAtt, true);
+          applyLevelClass(document.getElementById('box-noatt-' + sub.id), r.noAtt);
+          setBadge('lvl-noatt-' + sub.id, r.noAtt);
+          document.getElementById('note-noatt-' + sub.id).textContent = (sub.type === 'direct' ? 'Manual' : 'Mitjana proves') + exHint(r.noAtt);
+
+          if (sub.type === 'english') {
+            const bdg = document.getElementById('eng-bonus-badge');
+            bdg.textContent = r.bonusLabel;
+            bdg.className = 'english-bonus-badge ' + (r.bonusRate >= 0.25 ? 'lvl-exc' : (r.bonusRate > 0 ? 'lvl-not' : 'pill-neutral'));
+            const bef = state.settings.englishBonusMode === 'before';
+            document.getElementById('eng-btn-after').classList.toggle('active', !bef);
+            document.getElementById('eng-btn-before').classList.toggle('active', bef);
+            document.getElementById('box-eng-a').classList.toggle('option-selected', !bef);
+            document.getElementById('box-eng-b').classList.toggle('option-selected', bef);
+            document.getElementById('tag-eng-a').className = !bef ? 'option-active-tag' : 'option-inactive-tag';
+            document.getElementById('tag-eng-a').textContent = !bef ? 'Oficial' : 'Alternativa';
+            document.getElementById('tag-eng-b').className = bef ? 'option-active-tag' : 'option-inactive-tag';
+            document.getElementById('tag-eng-b').textContent = bef ? 'Oficial' : 'Alternativa';
+            document.getElementById('val-eng-a').textContent = formatDisplay(r.cappedOptA, true);
+            applyLevelClass(document.getElementById('box-eng-a'), r.cappedOptA);
+            setBadge('lvl-eng-a', r.cappedOptA);
+            document.getElementById('note-eng-a').textContent = (r.hasAtt ? 'Bonus ' + Math.round(r.bonusRate * 100) + '% al final' : 'Sense actitud') + exHint(r.cappedOptA);
+            document.getElementById('val-eng-b').textContent = formatDisplay(r.cappedOptB, true);
+            applyLevelClass(document.getElementById('box-eng-b'), r.cappedOptB);
+            setBadge('lvl-eng-b', r.cappedOptB);
+            document.getElementById('note-eng-b').textContent = (r.hasAtt ? 'Bonus ' + Math.round(r.bonusRate * 100) + '% abans' : 'Sense actitud') + exHint(r.cappedOptB);
+          } else {
+            document.getElementById('val-final-' + sub.id).textContent = formatDisplay(r.finalVal, true);
+            applyLevelClass(document.getElementById('box-final-' + sub.id), r.finalVal);
+            setBadge('lvl-final-' + sub.id, r.finalVal);
+            document.getElementById('note-final-' + sub.id).textContent = (sub.type === 'direct' ? 'Actitud: ' + formatExact(r.attVal) : (r.hasAtt ? 'Amb actitud' : 'Sense actitud')) + exHint(r.finalVal);
+          }
+
+          // Filtres
+          const isPend = (sub.type === 'direct' ? r.finalVal === null : r.status !== 'definitive');
+          const ev = r.finalVal !== null ? (state.settings.bulletinMode ? Math.round(r.finalVal) : r.finalVal) : null;
+          const isFail = ev !== null && ev < 5;
+          const isPass = ev !== null && ev >= 5;
+          if (isPend) cPend++;
+          if (isFail) cFail++;
+          if (isPass) cPass++;
+          const vis = activeFilter === 'all' || (activeFilter === 'pending' && isPend) || (activeFilter === 'failed' && isFail) || (activeFilter === 'passed' && isPass);
+          const card = document.getElementById('card-' + sub.id);
+          if (card) card.classList.toggle('hidden', !vis);
+        }
+
+        const avgF = cntF > 0 ? sumF / cntF : null;
+        const avgA = cntA > 0 ? sumA / cntA : null;
+        document.getElementById('stat-avg-final').textContent = formatDisplay(avgF, true);
+        applyLevelClass(document.getElementById('stat-card-final'), avgF);
+        const hF = document.getElementById('stat-avg-final-hint');
+        if (state.settings.bulletinMode && avgF !== null) { hF.textContent = 'Exacta: ' + formatExact(avgF); hF.classList.remove('hidden'); } else { hF.classList.add('hidden'); }
+        document.getElementById('stat-avg-att').textContent = formatExact(avgA);
+        document.getElementById('stat-evaluated').textContent = evalCnt + ' / ' + SUBJECTS.length;
+        document.getElementById('stat-passed').textContent = passCnt + ' / ' + SUBJECTS.length;
+
+        document.getElementById('filter-all').textContent = 'Totes (' + cAll + ')';
+        document.getElementById('filter-pending').textContent = 'Pendents (' + cPend + ')';
+        document.getElementById('filter-failed').textContent = 'Suspeses (' + cFail + ')';
+        document.getElementById('filter-passed').textContent = 'Aprovades (' + cPass + ')';
+      }
+
+      // =====================================================================
+      // 5. MITJANA FINAL
+      // =====================================================================
+      function updateFinalView() {
+        const tbody = document.getElementById('final-table-body');
+        const mCards = document.getElementById('final-mobile-cards');
+        if (!tbody || !mCards) return;
+
+        let rows = '', cards = '';
+        let gAttS = 0, gAttC = 0, gFinS = 0, gFinC = 0, gPass = 0;
+        const tS = { t1: 0, t2: 0, t3: 0 }, tC = { t1: 0, t2: 0, t3: 0 };
+
+        for (let i = 0; i < SUBJECTS.length; i++) {
+          const sub = SUBJECTS[i];
+          const rs = { t1: computeSubject(sub, state.t1[sub.id]), t2: computeSubject(sub, state.t2[sub.id]), t3: computeSubject(sub, state.t3[sub.id]) };
+          let wFS = 0, wFW = 0, wRem = 0, wAS = 0, wAW = 0, done = 0, altS = 0, altW = 0;
+
+          TRIMESTERS.forEach(function (tk) {
+            const tw = TRIM_WEIGHTS[tk], r = rs[tk];
+            if (r.finalVal !== null) {
+              const eff = state.settings.bulletinMode ? Math.round(r.finalVal) : r.finalVal;
+              tS[tk] += eff; tC[tk]++;
+              wFS += eff * tw; wFW += tw; done++;
+              if (sub.type === 'english') {
+                const av = state.settings.englishBonusMode === 'before' ? r.cappedOptA : r.cappedOptB;
+                if (av !== null) { altS += (state.settings.bulletinMode ? Math.round(av) : av) * tw; altW += tw; }
+              }
+            } else { wRem += tw; }
+            if (r.attVal !== null) { wAS += r.attVal * tw; wAW += tw; }
+          });
+
+          const subFin = wFW > 0 ? wFS / wFW : null;
+          const subAtt = wAW > 0 ? wAS / wAW : null;
+          const subAlt = (sub.type === 'english' && altW > 0) ? altS / altW : null;
+          if (subAtt !== null) { gAttS += subAtt; gAttC++; }
+          if (subFin !== null) {
+            const effF = state.settings.bulletinMode ? Math.round(subFin) : subFin;
+            gFinS += effF; gFinC++;
+            if (effF >= 5) gPass++;
+          }
+
+          let trendHtml = '';
+          const lastV = rs.t3.finalVal !== null ? rs.t3.finalVal : (rs.t2.finalVal !== null ? rs.t2.finalVal : null);
+          const prevV = rs.t3.finalVal !== null ? (rs.t2.finalVal !== null ? rs.t2.finalVal : rs.t1.finalVal) : (rs.t2.finalVal !== null ? rs.t1.finalVal : null);
+          if (lastV !== null && prevV !== null) {
+            const d = lastV - prevV;
+            trendHtml = d > 0.04 ? '<span class="trend-tag trend-up">&#8599; +' + d.toFixed(2).replace('.', ',') + '</span>' : (d < -0.04 ? '<span class="trend-tag trend-down">&#8600; ' + d.toFixed(2).replace('.', ',') + '</span>' : '<span class="trend-tag trend-flat">&#8594; 0,00</span>');
+          }
+
+          let t3Html = '<span class="sub-caption">—</span>';
+          if (done === 3) t3Html = '<span class="sub-caption" style="color:var(--lvl-not-text);font-weight:700;">Tancat</span>';
+          else if (rs.t3.finalVal === null && wFW > 0 && wRem > 0) {
+            const n5 = formatSimNeeded((5.0 - wFS) / wRem);
+            const gVal = getGoal(sub.id);
+            const nG = formatSimNeeded((gVal - wFS) / wRem);
+            t3Html = '<div class="t3-goal-list">5,0: <strong class="' + n5.cls + '">' + n5.text + '</strong><br><span style="color:#6d28d9;">Obj(' + gVal.toFixed(1).replace('.', ',') + '): <strong class="' + nG.cls + '">' + nG.text + '</strong></span></div>';
+          }
+
+          const altCap = subAlt !== null ? '<span class="sub-caption">(' + (state.settings.englishBonusMode === 'before' ? 'Op. A' : 'Op. B') + ': ' + formatDisplay(subAlt, true) + ')</span>' : '';
+          const stCls = done === 3 ? 'status-definitive' : (done > 0 ? 'status-provisional' : 'status-empty');
+          const stTxt = done === 3 ? 'Definitiva' : (done > 0 ? 'Prov. (' + done + '/3)' : 'Pendent');
+
+          rows += '<tr><td><div style="display:flex;align-items:center;gap:8px;"><span class="subject-badge-icon" style="width:30px;height:30px;border-radius:8px;font-size:0.74rem;background:' + sub.colorBg + ';color:' + sub.colorText + ';">' + sub.abbr + '</span><strong>' + escapeHtml(sub.name) + '</strong></div></td>';
+          TRIMESTERS.forEach(function (tk) {
+            rows += '<td class="text-center"><span class="grade-pill ' + pillClass(rs[tk].finalVal) + '">' + formatDisplay(rs[tk].finalVal, true) + '</span><span class="sub-caption">Act: ' + formatExact(rs[tk].attVal) + '</span></td>';
+          });
+          rows += '<td class="text-center"><span class="grade-pill ' + pillClass(subAtt) + '">' + formatExact(subAtt) + '</span></td>';
+          rows += '<td class="text-center"><span class="grade-pill ' + pillClass(subFin) + '">' + formatDisplay(subFin, true) + '</span><div>' + trendHtml + '</div>' + altCap + '</td>';
+          rows += '<td>' + t3Html + '</td><td class="text-right"><span class="status-pill ' + stCls + '">' + stTxt + '</span></td></tr>';
+
+          cards += '<div class="fm-card"><div class="fm-top"><strong style="font-size:0.95rem;">' + escapeHtml(sub.name) + '</strong><span class="grade-pill ' + pillClass(subFin) + '">' + formatDisplay(subFin, true) + '</span></div>';
+          cards += '<div class="fm-grid"><div class="fm-box"><span>1r (25%)</span><strong>' + formatDisplay(rs.t1.finalVal, true) + '</strong></div><div class="fm-box"><span>2n (30%)</span><strong>' + formatDisplay(rs.t2.finalVal, true) + '</strong></div><div class="fm-box"><span>3r (45%)</span><strong>' + formatDisplay(rs.t3.finalVal, true) + '</strong></div></div>';
+          cards += '<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;"><span>Actitud: <strong>' + formatExact(subAtt) + '</strong> ' + trendHtml + '</span><span>' + t3Html + '</span></div></div>';
+        }
+
+        tbody.innerHTML = rows;
+        mCards.innerHTML = cards;
+
+        const gF = gFinC > 0 ? gFinS / gFinC : null;
+        document.getElementById('course-att').textContent = formatExact(gAttC > 0 ? gAttS / gAttC : null);
+        document.getElementById('course-final').textContent = formatDisplay(gF, true);
+        document.getElementById('summary-course-passed').textContent = gPass + ' / ' + SUBJECTS.length;
+        const cHint = document.getElementById('course-final-hint');
+        if (state.settings.bulletinMode && gF !== null) { cHint.textContent = 'Exacta: ' + formatExact(gF); cHint.classList.remove('hidden'); } else { cHint.classList.add('hidden'); }
+
+        TRIMESTERS.forEach(function (tk) {
+          const avg = tC[tk] > 0 ? tS[tk] / tC[tk] : null;
+          document.getElementById('summary-' + tk).textContent = formatDisplay(avg, true);
+          applyLevelClass(document.getElementById('summary-card-' + tk), avg);
+          const ht = document.getElementById('summary-' + tk + '-hint');
+          if (state.settings.bulletinMode && avg !== null) { ht.textContent = 'Exacta: ' + formatExact(avg); ht.classList.remove('hidden'); } else { ht.classList.add('hidden'); }
+        });
+      }
+
+      // =====================================================================
+      // 6. WHAT IF...
+      // =====================================================================
+      function cloneTrims(src) {
+        const out = { t1: {}, t2: {}, t3: {} };
+        TRIMESTERS.forEach(function (tk) {
+          SUBJECTS.forEach(function (s) {
+            out[tk][s.id] = {};
+            s.fields.forEach(function (f) { out[tk][s.id][f.key] = (src[tk] && src[tk][s.id] && src[tk][s.id][f.key]) || ''; });
+          });
+        });
+        return out;
+      }
+
+      function initWhatIf() {
+        simData = cloneTrims(state);
+        simUi.activePreset = '';
+        simUi.trimOverrides = {};
+        SUBJECTS.forEach(function (s) {
+          simUi.subjectExamValues[s.id] = 7.0;
+          simUi.subjectAttValues[s.id] = 8.0;
+          simUi.trimOverrides[s.id] = { t1: '', t2: '', t3: '' };
+        });
+      }
+
+      function buildWhatIfDOM() {
+        const c = document.getElementById('whatif-cards-grid');
+        if (!c) return;
+        let html = '';
+        SUBJECTS.forEach(function (s) {
+          html += '<article class="wi-card"><div class="wi-card-top"><div style="display:flex;align-items:center;gap:8px;"><span class="subject-badge-icon" style="width:34px;height:34px;font-size:0.76rem;background:' + s.colorBg + ';color:' + s.colorText + ';">' + s.abbr + '</span><div><strong>' + escapeHtml(s.name) + '</strong><span id="wi-pending-info-' + s.id + '" class="sub-caption"></span></div></div><span id="wi-sub-diff-' + s.id + '" class="diff-badge diff-zero">0,00</span></div>';
+          html += '<div class="wi-compare-boxes"><div class="wi-score-col"><span>Real</span><strong id="wi-sub-real-' + s.id + '" class="pill-neutral">—</strong></div><div>&rarr;</div><div class="wi-score-col"><span>Simulat</span><strong id="wi-sub-sim-' + s.id + '" class="pill-neutral">—</strong></div></div>';
+          html += '<div class="wi-bar-wrap"><div class="wi-bar-row"><span class="wi-bar-label">Real</span><div class="wi-bar-track"><div id="wi-bar-real-' + s.id + '" class="wi-bar-fill" style="width:0%;"></div></div></div><div class="wi-bar-row"><span class="wi-bar-label" style="color:#5b21b6;">Simulat</span><div class="wi-bar-track"><div id="wi-bar-sim-' + s.id + '" class="wi-bar-fill" style="width:0%;"></div></div></div></div>';
+          html += '<div class="wi-trim-strip"><div class="wi-trim-chip"><span>1r (25%)</span><strong id="wi-t1-' + s.id + '" class="pill-neutral">—</strong></div><div class="wi-trim-chip"><span>2n (30%)</span><strong id="wi-t2-' + s.id + '" class="pill-neutral">—</strong></div><div class="wi-trim-chip"><span>3r (45%)</span><strong id="wi-t3-' + s.id + '" class="pill-neutral">—</strong></div></div>';
+          html += '<div class="wi-controls-grid"><div class="wi-mini-slider"><div class="wi-mini-slider-top"><span>Pendents</span><input type="text" inputmode="decimal" id="wi-num-exam-' + s.id + '" class="wi-num-input" data-wi-sub-exam-num="' + s.id + '" value="7,0" /></div><input type="range" id="wi-rng-exam-' + s.id + '" class="range-input" min="0" max="10" step="0.1" data-wi-sub-exam-rng="' + s.id + '" value="7.0" /></div>';
+          html += '<div class="wi-mini-slider"><div class="wi-mini-slider-top"><span>Actitud</span><input type="text" inputmode="decimal" id="wi-num-att-' + s.id + '" class="wi-num-input" data-wi-sub-att-num="' + s.id + '" value="8,0" /></div><input type="range" id="wi-rng-att-' + s.id + '" class="range-input" min="0" max="10" step="0.1" data-wi-sub-att-rng="' + s.id + '" value="8.0" /></div></div>';
+          html += '<div><button type="button" class="btn btn-secondary btn-sm" style="width:100%;" data-wi-toggle-trims="' + s.id + '">Sobreescriure trimestres</button><div id="wi-trim-panel-' + s.id + '" class="wi-trim-editor hidden" style="margin-top:8px;"><div class="wi-trim-edit-col"><label>1r</label><input type="text" inputmode="decimal" class="wi-trim-edit-input" placeholder="Auto" data-wi-ov-sub="' + s.id + '" data-wi-ov-trim="t1" /></div><div class="wi-trim-edit-col"><label>2n</label><input type="text" inputmode="decimal" class="wi-trim-edit-input" placeholder="Auto" data-wi-ov-sub="' + s.id + '" data-wi-ov-trim="t2" /></div><div class="wi-trim-edit-col"><label>3r</label><input type="text" inputmode="decimal" class="wi-trim-edit-input" placeholder="Auto" data-wi-ov-sub="' + s.id + '" data-wi-ov-trim="t3" /></div></div></div></article>';
+        });
+        c.innerHTML = html;
+      }
+
+      function scopeTrims() {
+        return simUi.scope === 't3' ? ['t3'] : (simUi.scope === 't2t3' ? ['t2', 't3'] : ['t1', 't2', 't3']);
+      }
+
+      function fmtSim(n) { return Math.max(0, Math.min(10, Math.round(n * 100) / 100)).toFixed(2).replace('.', ','); }
+
+      function courseSum(sub, ds, ov) {
+        let s = 0, w = 0; const tv = { t1: null, t2: null, t3: null };
+        TRIMESTERS.forEach(function (tk) {
+          let v = null;
+          if (ov && ov[tk] !== '') { const p = parseGrade(ov[tk]); if (!p.empty && p.value !== null) v = p.value; }
+          if (v === null) v = computeSubject(sub, ds[tk][sub.id]).finalVal;
+          tv[tk] = v;
+          if (v !== null) { s += (state.settings.bulletinMode ? Math.round(v) : v) * TRIM_WEIGHTS[tk]; w += TRIM_WEIGHTS[tk]; }
+        });
+        return { courseFinal: w > 0 ? s / w : null, trimVals: tv };
+      }
+
+      function applyPreset(key) {
+        simData = cloneTrims(state);
+        simUi.activePreset = key;
+        const st = scopeTrims();
+        document.getElementById('wi-active-preset-label').textContent = 'Escenari actiu';
+        SUBJECTS.forEach(function (sub) {
+          let rs = 0, rc = 0;
+          TRIMESTERS.forEach(function (tk) { const r = computeSubject(sub, state[tk][sub.id]); if (r.noAtt !== null) { rs += r.noAtt; rc++; } });
+          const base = rc > 0 ? rs / rc : 6.5;
+          let ex = base, at = 7.5;
+          if (key === 'optimist') { ex = Math.min(10, base + 1.5); at = 9.0; }
+          else if (key === 'weak') { ex = Math.max(0, base - 1.5); at = 5.5; }
+          else if (key === 'pass5' || key === 'goal8') {
+            const target = key === 'pass5' ? 5.0 : 8.0;
+            at = key === 'pass5' ? 7.0 : 8.5;
+            let lo = 0, hi = 10, best = 10;
+            for (let it = 0; it < 16; it++) {
+              const mid = (lo + hi) / 2, tc = cloneTrims(state);
+              st.forEach(function (tk) {
+                sub.fields.forEach(function (f) {
+                  const empty = parseGrade(state[tk][sub.id][f.key]).empty;
+                  if (f.isAtt && (empty || simUi.attMode === 'all')) tc[tk][sub.id][f.key] = fmtSim(at);
+                  else if (!f.isAtt && empty) tc[tk][sub.id][f.key] = fmtSim(mid);
+                });
+              });
+              const cf = courseSum(sub, tc, null).courseFinal;
+              if (cf !== null && cf >= target) { best = mid; hi = mid; } else lo = mid;
+            }
+            ex = best;
+          }
+          simUi.subjectExamValues[sub.id] = Math.round(ex * 10) / 10;
+          simUi.subjectAttValues[sub.id] = Math.round(at * 10) / 10;
+          st.forEach(function (tk) {
+            sub.fields.forEach(function (f) {
+              const empty = parseGrade(state[tk][sub.id][f.key]).empty;
+              if (f.isAtt && (empty || simUi.attMode === 'all')) simData[tk][sub.id][f.key] = fmtSim(at);
+              else if (!f.isAtt && empty) simData[tk][sub.id][f.key] = fmtSim(ex);
+            });
+          });
+        });
+        updateWhatIfView();
+      }
+
+      function applyGlobalSliders() {
+        simData = cloneTrims(state);
+        simUi.activePreset = 'custom';
+        const st = scopeTrims();
+        SUBJECTS.forEach(function (sub) {
+          simUi.subjectExamValues[sub.id] = simUi.globalExam;
+          simUi.subjectAttValues[sub.id] = simUi.globalAtt;
+          st.forEach(function (tk) {
+            sub.fields.forEach(function (f) {
+              const empty = parseGrade(state[tk][sub.id][f.key]).empty;
+              if (f.isAtt && (empty || simUi.attMode === 'all')) simData[tk][sub.id][f.key] = fmtSim(simUi.globalAtt);
+              else if (!f.isAtt && empty) simData[tk][sub.id][f.key] = fmtSim(simUi.globalExam);
+            });
+          });
+        });
+        updateWhatIfView();
+      }
+
+      function updateWhatIfView() {
+        if (!simData) initWhatIf();
+        document.querySelectorAll('[data-wi-preset]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-wi-preset') === simUi.activePreset); });
+        document.querySelectorAll('[data-wi-scope]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-wi-scope') === simUi.scope); });
+        document.querySelectorAll('[data-wi-attmode]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-wi-attmode') === simUi.attMode); });
+        document.getElementById('wi-global-exam-val').textContent = simUi.globalExam.toFixed(1).replace('.', ',');
+        document.getElementById('wi-global-att-val').textContent = simUi.globalAtt.toFixed(1).replace('.', ',');
+
+        let rSum = 0, rCnt = 0, rPass = 0, sSum = 0, sCnt = 0, sPass = 0, modCnt = 0;
+        SUBJECTS.forEach(function (sub) {
+          const rs = courseSum(sub, state, null), ss = courseSum(sub, simData, simUi.trimOverrides[sub.id]);
+          let pend = 0;
+          TRIMESTERS.forEach(function (tk) {
+            sub.fields.forEach(function (f) {
+              if (parseGrade(state[tk][sub.id][f.key]).empty) pend++;
+              if (state[tk][sub.id][f.key] !== simData[tk][sub.id][f.key]) modCnt++;
+            });
+          });
+          document.getElementById('wi-pending-info-' + sub.id).textContent = pend + ' caselles pendents';
+          const rf = rs.courseFinal, sf = ss.courseFinal;
+          if (rf !== null) { rSum += rf; rCnt++; if (rf >= 5) rPass++; }
+          if (sf !== null) { sSum += sf; sCnt++; if (sf >= 5) sPass++; }
+          const elR = document.getElementById('wi-sub-real-' + sub.id);
+          const elS = document.getElementById('wi-sub-sim-' + sub.id);
+          elR.textContent = formatDisplay(rf, true); elR.className = pillClass(rf);
+          elS.textContent = formatDisplay(sf, true); elS.className = pillClass(sf);
+          const dEl = document.getElementById('wi-sub-diff-' + sub.id);
+          if (rf !== null && sf !== null) {
+            const d = sf - rf;
+            dEl.textContent = (d > 0.004 ? '+' : '') + d.toFixed(2).replace('.', ',');
+            dEl.className = 'diff-badge ' + (d > 0.004 ? 'diff-pos' : (d < -0.004 ? 'diff-neg' : 'diff-zero'));
+          } else { dEl.textContent = '—'; dEl.className = 'diff-badge diff-zero'; }
+          document.getElementById('wi-bar-real-' + sub.id).style.width = (rf !== null ? Math.min(100, rf * 10) : 0) + '%';
+          document.getElementById('wi-bar-real-' + sub.id).style.backgroundColor = barColor(rf);
+          document.getElementById('wi-bar-sim-' + sub.id).style.width = (sf !== null ? Math.min(100, sf * 10) : 0) + '%';
+          document.getElementById('wi-bar-sim-' + sub.id).style.backgroundColor = barColor(sf);
+          TRIMESTERS.forEach(function (tk) {
+            const ch = document.getElementById('wi-' + tk + '-' + sub.id);
+            ch.textContent = formatDisplay(ss.trimVals[tk], true); ch.className = pillClass(ss.trimVals[tk]);
+          });
+          const exV = simUi.subjectExamValues[sub.id], atV = simUi.subjectAttValues[sub.id];
+          const re = document.getElementById('wi-rng-exam-' + sub.id), ne = document.getElementById('wi-num-exam-' + sub.id);
+          const ra = document.getElementById('wi-rng-att-' + sub.id), na = document.getElementById('wi-num-att-' + sub.id);
+          if (re && document.activeElement !== re) re.value = exV;
+          if (ne && document.activeElement !== ne) ne.value = exV.toFixed(1).replace('.', ',');
+          if (ra && document.activeElement !== ra) ra.value = atV;
+          if (na && document.activeElement !== na) na.value = atV.toFixed(1).replace('.', ',');
+        });
+        const gr = rCnt > 0 ? rSum / rCnt : null, gs = sCnt > 0 ? sSum / sCnt : null;
+        document.getElementById('wi-real-avg').textContent = formatDisplay(gr, true);
+        applyLevelClass(document.getElementById('wi-card-real-avg'), gr);
+        document.getElementById('wi-sim-avg').textContent = formatDisplay(gs, true);
+        applyLevelClass(document.getElementById('wi-card-sim-avg'), gs);
+        const gdEl = document.getElementById('wi-diff-avg');
+        if (gr !== null && gs !== null) {
+          const gd = gs - gr;
+          gdEl.textContent = (gd > 0.004 ? '+' : '') + gd.toFixed(2).replace('.', ',');
+          gdEl.className = 'diff-badge ' + (gd > 0.004 ? 'diff-pos' : (gd < -0.004 ? 'diff-neg' : 'diff-zero'));
+        } else { gdEl.textContent = '0,00'; gdEl.className = 'diff-badge diff-zero'; }
+        document.getElementById('wi-passed-compare').textContent = rPass + ' → ' + sPass;
+        document.getElementById('wi-modified-count').textContent = String(modCnt);
+      }
+
+      // =====================================================================
+      // 7. ESTADÍSTIQUES (SVG NATIU BLINDAT AMB Number.isFinite())
+      // =====================================================================
+      function safeC(v, fb) { return Number.isFinite(v) ? Math.round(v * 100) / 100 : (fb || 0); }
+
+      function populateStatsSelects() {
+        const s1 = document.getElementById('stats-evolution-select');
+        const s2 = document.getElementById('stats-history-filter');
+        if (s1 && s1.options.length === 1) {
+          SUBJECTS.forEach(function (s) {
+            const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; s1.appendChild(o);
+          });
+        }
+        if (s2 && s2.options.length === 1) {
+          SUBJECTS.forEach(function (s) {
+            const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; s2.appendChild(o);
+          });
+        }
+      }
+
+      function renderEvoSVG(selId) {
+        const c = document.getElementById('svg-evolution-container');
+        if (!c) return;
+        const vals = [null, null, null];
+        let goalVal = 7.5;
+        if (selId === 'global') {
+          goalVal = SUBJECTS.reduce(function (a, s) { return a + getGoal(s.id); }, 0) / SUBJECTS.length;
+          TRIMESTERS.forEach(function (tk, ti) {
+            let sm = 0, cn = 0;
+            SUBJECTS.forEach(function (s) { const r = computeSubject(s, state[tk][s.id]); if (r.finalVal !== null) { sm += r.finalVal; cn++; } });
+            vals[ti] = cn > 0 ? sm / cn : null;
+          });
+        } else {
+          const sub = findSubject(selId);
+          if (sub) {
+            goalVal = getGoal(sub.id);
+            TRIMESTERS.forEach(function (tk, ti) { vals[ti] = computeSubject(sub, state[tk][sub.id]).finalVal; });
+          }
+        }
+        const W = 440, H = 220, pL = 40, pR = 26, pT = 24, pB = 34;
+        const pW = W - pL - pR, pH = H - pT - pB;
+        const xs = [pL + pW * 0.14, pL + pW * 0.5, pL + pW * 0.86];
+        const yOf = function (g) { return safeC(pT + pH - (Math.max(0, Math.min(10, Number(g) || 0)) / 10) * pH, pT + pH); };
+        let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '">';
+        [0, 2.5, 5, 7.5, 10].forEach(function (t) {
+          const y = yOf(t);
+          svg += '<line x1="' + pL + '" y1="' + y + '" x2="' + (W - pR) + '" y2="' + y + '" stroke="' + (t === 5 ? '#fca5a5' : '#e2e8f0') + '" stroke-width="1" />';
+          svg += '<text x="' + (pL - 6) + '" y="' + safeC(y + 4, y) + '" text-anchor="end" font-size="10" font-weight="700" fill="#64748b">' + String(t).replace('.', ',') + '</text>';
+        });
+        const gy = yOf(goalVal);
+        svg += '<line x1="' + pL + '" y1="' + gy + '" x2="' + (W - pR) + '" y2="' + gy + '" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 4" />';
+        const pts = [];
+        ['1r Trim.', '2n Trim.', '3r Trim.'].forEach(function (lbl, i) {
+          svg += '<text x="' + safeC(xs[i], pL) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569">' + lbl + '</text>';
+          if (vals[i] !== null && Number.isFinite(vals[i])) pts.push({ x: safeC(xs[i], pL), y: yOf(vals[i]), v: vals[i] });
+        });
+        if (pts.length >= 2) svg += '<polyline fill="none" stroke="#0d9488" stroke-width="3" points="' + pts.map(function (p) { return p.x + ',' + p.y; }).join(' ') + '" />';
+        pts.forEach(function (p) {
+          const col = barColor(p.v);
+          svg += '<circle cx="' + p.x + '" cy="' + p.y + '" r="5.5" fill="#fff" stroke="' + col + '" stroke-width="3" />';
+          svg += '<text x="' + p.x + '" y="' + safeC(p.y - 10, 12) + '" text-anchor="middle" font-size="10" font-weight="800" fill="' + col + '">' + formatExact(p.v) + '</text>';
+        });
+        if (!pts.length) svg += '<text x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle" font-size="12" fill="#94a3b8">Sense notes per graficar</text>';
+        svg += '</svg>';
+        c.innerHTML = svg;
+      }
+
+      function renderRadarSVG(areaStats) {
+        const c = document.getElementById('svg-radar-container');
+        if (!c) return;
+        const keys = ['Ciències i Tecnologia', 'Llengües', 'Humanitats', 'Educació Física'];
+        const lbls = ['Ciències', 'Llengües', 'Humanitats', 'Ed. Física'];
+        const W = 400, H = 220, cx = W / 2, cy = H / 2 + 4, R = 76;
+        const ang = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+        let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '">';
+        [0.25, 0.5, 0.75, 1].forEach(function (f) {
+          const p = ang.map(function (a) { return safeC(cx + R * f * Math.cos(a), cx) + ',' + safeC(cy + R * f * Math.sin(a), cy); }).join(' ');
+          svg += '<polygon points="' + p + '" fill="none" stroke="' + (f === 0.5 ? '#fca5a5' : '#e2e8f0') + '" stroke-width="1" />';
+        });
+        const gPts = [], rPts = []; let hasR = false;
+        keys.forEach(function (k, i) {
+          const ex = safeC(cx + R * Math.cos(ang[i]), cx), ey = safeC(cy + R * Math.sin(ang[i]), cy);
+          svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + ex + '" y2="' + ey + '" stroke="#cbd5e1" stroke-width="1" />';
+          const lx = safeC(cx + (R + 20) * Math.cos(ang[i]), cx), ly = safeC(cy + (R + 18) * Math.sin(ang[i]), cy);
+          svg += '<text x="' + lx + '" y="' + safeC(ly + 3, ly) + '" text-anchor="' + (i === 1 ? 'start' : (i === 3 ? 'end' : 'middle')) + '" font-size="10.5" font-weight="800" fill="#334155">' + lbls[i] + '</text>';
+          const st = areaStats[k];
+          const gn = Math.min(1, Math.max(0, (st.goalAvg || 7.5) / 10));
+          const rn = st.avg !== null ? Math.min(1, Math.max(0, st.avg / 10)) : 0;
+          if (st.avg !== null) hasR = true;
+          gPts.push(safeC(cx + R * gn * Math.cos(ang[i]), cx) + ',' + safeC(cy + R * gn * Math.sin(ang[i]), cy));
+          rPts.push(safeC(cx + R * rn * Math.cos(ang[i]), cx) + ',' + safeC(cy + R * rn * Math.sin(ang[i]), cy));
+        });
+        svg += '<polygon points="' + gPts.join(' ') + '" fill="rgba(124,58,237,0.08)" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4 3" />';
+        if (hasR) svg += '<polygon points="' + rPts.join(' ') + '" fill="rgba(13,148,136,0.24)" stroke="#0d9488" stroke-width="2.5" />';
+        svg += '</svg>';
+        c.innerHTML = svg;
+      }
+
+      function updateStatsView() {
+        populateStatsSelects();
+        let doneSlots = 0, goalsMet = 0, pureS = 0, pureC = 0, attS = 0, attC = 0;
+        const allExams = [], history = [], ranks = [];
+        const dist = { exc: 0, not: 0, be: 0, suf: 0, insuf: 0 };
+        const skills = { 'Reading': { s: 0, c: 0 }, 'Use of English': { s: 0, c: 0 }, 'Writing': { s: 0, c: 0 }, 'Listening': { s: 0, c: 0 }, 'Speaking': { s: 0, c: 0 } };
+        const areas = {
+          'Ciències i Tecnologia': { s: 0, c: 0, gs: 0, gc: 0, avg: null, goalAvg: 7.5 },
+          'Llengües': { s: 0, c: 0, gs: 0, gc: 0, avg: null, goalAvg: 7.5 },
+          'Humanitats': { s: 0, c: 0, gs: 0, gc: 0, avg: null, goalAvg: 7.5 },
+          'Educació Física': { s: 0, c: 0, gs: 0, gc: 0, avg: null, goalAvg: 7.5 }
+        };
+        const tgS = [0, 0, 0], tgC = [0, 0, 0];
+
+        SUBJECTS.forEach(function (sub) {
+          const g = getGoal(sub.id);
+          areas[sub.area].gs += g; areas[sub.area].gc++;
+          let wfS = 0, wfW = 0, wnS = 0, wnW = 0;
+          TRIMESTERS.forEach(function (tk, ti) {
+            const tw = TRIM_WEIGHTS[tk], r = computeSubject(sub, state[tk][sub.id]);
+            if (r.finalVal !== null) { doneSlots++; wfS += r.finalVal * tw; wfW += tw; tgS[ti] += r.finalVal; tgC[ti]++; }
+            if (r.noAtt !== null) { wnS += r.noAtt * tw; wnW += tw; }
+            sub.fields.forEach(function (f) {
+              if (f.isAtt) return;
+              const pf = r.parsedFields[f.key];
+              const m = state.memos[tk] && state.memos[tk][sub.id] && state.memos[tk][sub.id][f.key];
+              if (pf && !pf.empty && pf.value !== null) {
+                const v = pf.value; allExams.push(v);
+                if (v >= 8.5) dist.exc++; else if (v >= 7) dist.not++; else if (v >= 6) dist.be++; else if (v >= 5) dist.suf++; else dist.insuf++;
+                if (sub.type === 'english' && f.skill && skills[f.skill]) { skills[f.skill].s += v; skills[f.skill].c++; }
+              }
+              if ((pf && !pf.empty && pf.value !== null) || (m && (m.date || m.text))) {
+                history.push({ subId: sub.id, subName: sub.name, label: f.label, trim: tk.toUpperCase(), date: (m && m.date) || '', text: (m && m.text) || '', grade: (pf && !pf.empty) ? pf.value : null });
+              }
+            });
+          });
+          const cf = wfW > 0 ? wfS / wfW : null;
+          const cn = wnW > 0 ? wnS / wnW : null;
+          if (cf !== null) {
+            if (cf >= g) goalsMet++;
+            areas[sub.area].s += cf; areas[sub.area].c++;
+            if (sub.type !== 'direct' && cn !== null) { pureS += cn; pureC++; attS += cf; attC++; }
+            ranks.push({ sub: sub, v: cf });
+          }
+        });
+
+        document.getElementById('kpi-global-progress').textContent = Math.round((doneSlots / 30) * 100) + '%';
+        document.getElementById('kpi-global-progress-sub').textContent = doneSlots + ' de 30 avaluacions trimestrals';
+        document.getElementById('kpi-goals-met').textContent = goalsMet + ' / 10';
+        const imp = (attC > 0 && pureC > 0) ? (attS / attC) - (pureS / pureC) : null;
+        document.getElementById('kpi-att-impact').textContent = imp !== null ? (imp >= 0 ? '+' : '') + imp.toFixed(2).replace('.', ',') + ' pts' : '—';
+
+        if (allExams.length >= 2) {
+          const m = allExams.reduce(function (a, b) { return a + b; }, 0) / allExams.length;
+          const sd = Math.sqrt(allExams.reduce(function (a, b) { return a + Math.pow(b - m, 2); }, 0) / allExams.length);
+          document.getElementById('kpi-regularity').textContent = sd < 0.9 ? 'Alta' : (sd < 1.6 ? 'Estable' : 'Variable');
+          document.getElementById('kpi-regularity-sub').textContent = 'Desviació ±' + sd.toFixed(2).replace('.', ',') + ' pts';
+        } else { document.getElementById('kpi-regularity').textContent = '—'; }
+
+        let bName = '—', bVal = -1;
+        Object.keys(areas).forEach(function (k) {
+          const a = areas[k]; a.goalAvg = a.gc > 0 ? a.gs / a.gc : 7.5;
+          if (a.c > 0) { a.avg = a.s / a.c; if (a.avg > bVal) { bVal = a.avg; bName = k; } }
+        });
+        document.getElementById('kpi-best-area').textContent = bName;
+        const g1 = tgC[0] > 0 ? tgS[0] / tgC[0] : null;
+        const gLast = tgC[2] > 0 ? tgS[2] / tgC[2] : (tgC[1] > 0 ? tgS[1] / tgC[1] : null);
+        document.getElementById('kpi-trend').textContent = (g1 !== null && gLast !== null) ? ((gLast - g1) >= 0 ? '+' : '') + (gLast - g1).toFixed(2).replace('.', ',') + ' pts' : '—';
+
+        renderEvoSVG(document.getElementById('stats-evolution-select').value || 'global');
+        renderRadarSVG(areas);
+
+        const totE = allExams.length;
+        document.getElementById('stats-distribution-list').innerHTML = [
+          ['Excel·lent (8,5–10)', dist.exc, '#2563eb'], ['Notable (7–8,49)', dist.not, '#059669'],
+          ['Bé (6–6,99)', dist.be, '#ca8a04'], ['Suficient (5–5,99)', dist.suf, '#ea580c'], ['Insuficient (0–4,99)', dist.insuf, '#dc2626']
+        ].map(function (it) {
+          const pct = totE > 0 ? Math.round((it[1] / totE) * 100) : 0;
+          return '<div class="dist-row"><div class="dist-row-top"><span>' + it[0] + '</span><span>' + it[1] + ' (' + pct + '%)</span></div><div class="dist-track"><div class="dist-fill" style="width:' + pct + '%;background:' + it[2] + ';"></div></div></div>';
+        }).join('');
+
+        document.getElementById('stats-english-skills').innerHTML = Object.keys(skills).map(function (sk) {
+          const o = skills[sk], avg = o.c > 0 ? o.s / o.c : null;
+          return '<div class="dist-row"><div class="dist-row-top"><span>' + sk + '</span><span>' + formatExact(avg) + '</span></div><div class="dist-track"><div class="dist-fill" style="width:' + (avg !== null ? avg * 10 : 0) + '%;background:' + barColor(avg) + ';"></div></div></div>';
+        }).join('');
+
+        const mkRank = function (arr) {
+          if (!arr.length) return '<p class="sub-caption">Sense dades suficients.</p>';
+          return arr.map(function (x) {
+            return '<div class="ranking-item"><strong>' + escapeHtml(x.sub.name) + '</strong><span class="grade-pill ' + pillClass(x.v) + '">' + formatExact(x.v) + '</span></div>';
+          }).join('');
+        };
+        document.getElementById('stats-top-motor').innerHTML = mkRank(ranks.slice().sort(function (a, b) { return b.v - a.v; }).slice(0, 3));
+        document.getElementById('stats-top-critical').innerHTML = mkRank(ranks.slice().sort(function (a, b) { return a.v - b.v; }).slice(0, 3));
+
+        // PAU
+        const autoBatx = ranks.length > 0 ? ranks.reduce(function (a, x) { return a + x.v; }, 0) / ranks.length : null;
+        const pB = parseGrade(document.getElementById('pau-batx-input').value);
+        const batxV = (!pB.empty && pB.value !== null) ? pB.value : autoBatx;
+        document.getElementById('pau-batx-hint').textContent = (!pB.empty && pB.value !== null) ? 'Manual' : (autoBatx !== null ? 'Auto: ' + formatExact(autoBatx) : 'Esperant notes');
+        if (batxV !== null) {
+          const genV = parseGrade(document.getElementById('pau-gen-input').value).value || 0;
+          const e1V = parseGrade(document.getElementById('pau-esp1-input').value).value || 0;
+          const w1 = parseFloat(document.getElementById('pau-esp1-w').value) || 0.2;
+          const e2V = parseGrade(document.getElementById('pau-esp2-input').value).value || 0;
+          const w2 = parseFloat(document.getElementById('pau-esp2-w').value) || 0.2;
+          const tot = Math.min(14, 0.6 * batxV + 0.4 * genV + e1V * w1 + e2V * w2);
+          document.getElementById('pau-total-score').textContent = tot.toFixed(3).replace('.', ',');
+        } else {
+          document.getElementById('pau-total-score').textContent = '—';
+        }
+
+        // Historial
+        const hf = document.getElementById('stats-history-filter').value || 'all';
+        const filtered = history.filter(function (h) { return hf === 'all' || h.subId === hf; });
+        document.getElementById('stats-history-list').innerHTML = filtered.length ? filtered.map(function (h) {
+          const dStr = h.date ? h.date.split('-').reverse().join('/') : h.trim;
+          return '<div class="history-item"><div><span class="weight-tag">' + escapeHtml(dStr) + '</span> <strong>' + escapeHtml(h.subName) + '</strong> · ' + escapeHtml(h.label) + (h.text ? ' — <em>' + escapeHtml(h.text) + '</em>' : '') + '</div><span class="grade-pill ' + pillClass(h.grade) + '">' + formatExact(h.grade) + '</span></div>';
+        }).join('') : '<p class="sub-caption">Cap prova registrada.</p>';
+      }
+
+      // =====================================================================
+      // 8. SINCRONITZACIÓ OPCIONAL (JSON, Base64 UTF-8, Google Sheets)
+      // =====================================================================
+      function isSheetsConfigured() {
+        return IS_GAS_NATIVE || (sheetsCfg.url && sheetsCfg.url.indexOf('https://script.google.com/') === 0);
+      }
+
+      function loadSheetsCfg() {
+        try {
+          const raw = safeGetStorage(SHEETS_CFG_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && typeof p === 'object') {
+              sheetsCfg.url = typeof p.url === 'string' ? p.url.trim() : '';
+              sheetsCfg.token = typeof p.token === 'string' ? p.token : '';
+              sheetsCfg.autoSync = !!p.autoSync;
+            }
+          }
+        } catch (e) {}
+      }
+
+      function saveSheetsCfg() {
+        try { safeSetStorage(SHEETS_CFG_KEY, JSON.stringify(sheetsCfg)); } catch (e) {}
+      }
+
+      function updateSheetsPill(kind, txt) {
+        const pill = document.getElementById('btn-sheets-pill');
+        const lbl = document.getElementById('sheets-pill-label');
+        if (!pill || !lbl) return;
+        pill.classList.remove('connected', 'syncing', 'error');
+        if (kind === 'syncing') { pill.classList.add('syncing'); lbl.textContent = 'Sincronitzant...'; }
+        else if (kind === 'connected') { pill.classList.add('connected'); lbl.textContent = txt || 'Sheets: Connectat'; }
+        else if (kind === 'error') { pill.classList.add('error'); lbl.textContent = 'Sheets: Error'; }
+        else { lbl.textContent = 'Sheets: Desactivat'; }
+      }
+
+      function buildSummaryRows() {
+        const rows = [['Assignatura', '1r Trim (25%)', '2n Trim (30%)', '3r Trim (45%)', 'Mitjana Final', 'Actitud', 'Objectiu']];
+        SUBJECTS.forEach(function (sub) {
+          const r1 = computeSubject(sub, state.t1[sub.id]);
+          const r2 = computeSubject(sub, state.t2[sub.id]);
+          const r3 = computeSubject(sub, state.t3[sub.id]);
+          let wFS = 0, wFW = 0, wAS = 0, wAW = 0;
+          [{ r: r1, w: 0.25 }, { r: r2, w: 0.30 }, { r: r3, w: 0.45 }].forEach(function (x) {
+            if (x.r.finalVal !== null) { wFS += x.r.finalVal * x.w; wFW += x.w; }
+            if (x.r.attVal !== null) { wAS += x.r.attVal * x.w; wAW += x.w; }
+          });
+          rows.push([
+            sub.name,
+            r1.finalVal !== null ? Number(r1.finalVal.toFixed(2)) : '',
+            r2.finalVal !== null ? Number(r2.finalVal.toFixed(2)) : '',
+            r3.finalVal !== null ? Number(r3.finalVal.toFixed(2)) : '',
+            wFW > 0 ? Number((wFS / wFW).toFixed(2)) : '',
+            wAW > 0 ? Number((wAS / wAW).toFixed(2)) : '',
+            getGoal(sub.id)
+          ]);
+        });
+        return rows;
+      }
+
+      function scheduleCloudSave() {
+        if (sheetsDebounceTimer) clearTimeout(sheetsDebounceTimer);
+        updateSheetsPill('syncing');
+        sheetsDebounceTimer = setTimeout(function () { pushSheets(false); }, 900);
+      }
+
+      function showSheetsFb(msg, isErr) {
+        const el = document.getElementById('sheets-feedback');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.color = isErr ? 'var(--lvl-insuf-text)' : 'var(--lvl-not-text)';
+        el.classList.remove('hidden');
+      }
+
+      function pushSheets(verbose) {
+        if (!isSheetsConfigured()) { if (verbose) showSheetsFb('Configura primer la URL /exec.', true); return; }
+        try {
+          const payload = JSON.stringify({ action: 'save', pin: sheetsCfg.token || '', data: state, summary: buildSummaryRows() });
+          updateSheetsPill('syncing');
+          if (IS_GAS_NATIVE) {
+            google.script.run.withSuccessHandler(function () {
+              updateSheetsPill('connected', 'Sheets: Guardat');
+              if (verbose) showSheetsFb('Guardat correctament al núvol.', false);
+            }).withFailureHandler(function () {
+              updateSheetsPill('error');
+              if (verbose) showSheetsFb('Error en desar a Apps Script.', true);
+            }).saveGrades(payload, sheetsCfg.token || '');
+            return;
+          }
+          fetch(sheetsCfg.url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+              if (res && res.ok === false) { updateSheetsPill('error'); if (verbose) showSheetsFb('Error: ' + (res.error || 'denegat'), true); }
+              else { updateSheetsPill('connected', 'Sheets: Guardat'); if (verbose) showSheetsFb('Guardat a Google Sheets!', false); }
+            })
+            .catch(function () { updateSheetsPill('error'); if (verbose) showSheetsFb('Error de connexió.', true); });
+        } catch (e) { updateSheetsPill('error'); }
+      }
+
+      function loadSheets(verbose) {
+        if (!isSheetsConfigured()) { if (verbose) showSheetsFb('Configura primer la URL /exec.', true); return; }
+        try {
+          updateSheetsPill('syncing');
+          const applyData = function (d) {
+            if (d && (d.t1 || d.t2 || d.t3)) {
+              safeSetStorage(STORAGE_KEY, JSON.stringify(d));
+              state = loadState(); simData = null;
+              buildSubjectsDOM(); syncTopUI(); switchTab(activeTab);
+              updateSheetsPill('connected', 'Sheets: Carregat');
+              if (verbose) showSheetsFb('Dades carregades correctament!', false);
+            } else {
+              updateSheetsPill('connected');
+              if (verbose) showSheetsFb('No hi havia dades guardades al núvol.', false);
+            }
+          };
+          if (IS_GAS_NATIVE) {
+            google.script.run.withSuccessHandler(function (res) {
+              if (res && res.ok === false) { updateSheetsPill('error'); if (verbose) showSheetsFb('Error: ' + res.error, true); }
+              else applyData(res ? res.data : null);
+            }).withFailureHandler(function () { updateSheetsPill('error'); }).loadGrades(sheetsCfg.token || '');
+            return;
+          }
+          fetch(sheetsCfg.url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'load', pin: sheetsCfg.token || '' }) })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+              if (res && res.ok === false) { updateSheetsPill('error'); if (verbose) showSheetsFb('Error: ' + (res.error || 'denegat'), true); }
+              else applyData(res ? res.data : null);
+            })
+            .catch(function () { updateSheetsPill('error'); if (verbose) showSheetsFb('Error de connexió.', true); });
+        } catch (e) { updateSheetsPill('error'); }
+      }
+
+      function copySafe(text, okFn) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(okFn).catch(function () { fallbackCopy(text, okFn); });
+        } else fallbackCopy(text, okFn);
+      }
+
+      function fallbackCopy(text, okFn) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          if (okFn) okFn();
+        } catch (e) {}
+      }
+
+      // =====================================================================
+      // 9. NAVEGACIÓ, MODALS I ESDEVENIMENTS
+      // =====================================================================
+      function syncTopUI() {
+        document.body.classList.toggle('colors-enabled', state.settings.colorsEnabled);
+        document.getElementById('colors-toggle-label').textContent = state.settings.colorsEnabled ? 'Colors: Activats' : 'Colors: Desactivats';
+        document.getElementById('btn-toggle-colors').classList.toggle('active-green', state.settings.colorsEnabled);
+        document.getElementById('bulletin-label').textContent = state.settings.bulletinMode ? 'Mode Butlletí: Enter' : 'Mode Butlletí: Exactes';
+        document.getElementById('btn-toggle-bulletin').classList.toggle('active-blue', state.settings.bulletinMode);
+      }
+
+      function switchTab(tabId) {
+        try {
+          activeTab = tabId;
+          document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === tabId); });
+          ['view-trimester', 'view-final', 'view-whatif', 'view-stats'].forEach(function (id) { document.getElementById(id).classList.add('hidden'); });
+          const clearBtn = document.getElementById('btn-clear-trimester');
+          if (tabId === 'final') { document.getElementById('view-final').classList.remove('hidden'); clearBtn.classList.add('hidden'); updateFinalView(); }
+          else if (tabId === 'whatif') { document.getElementById('view-whatif').classList.remove('hidden'); clearBtn.classList.add('hidden'); if (!simData) initWhatIf(); updateWhatIfView(); }
+          else if (tabId === 'stats') { document.getElementById('view-stats').classList.remove('hidden'); clearBtn.classList.add('hidden'); updateStatsView(); }
+          else { document.getElementById('view-trimester').classList.remove('hidden'); clearBtn.classList.remove('hidden'); syncInputsFromState(); updateTrimesterUI(); }
+        } catch (err) {
+          showDiagnostic(err && err.message ? err.message : String(err));
+        }
+      }
+
+      function openConfirm(title, text, fn) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-text').textContent = text;
+        pendingModalAction = fn;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      }
+
+      function bindEvents() {
+        document.getElementById('btn-banner-dismiss').addEventListener('click', function () { storageMeta.bannerDismissed = true; updateStorageUI(); });
+        document.getElementById('btn-banner-sync').addEventListener('click', openSyncModal);
+        document.querySelectorAll('.tab-btn').forEach(function (b) { b.addEventListener('click', function () { switchTab(this.getAttribute('data-tab')); }); });
+
+        document.querySelectorAll('.filter-chip').forEach(function (c) {
+          c.addEventListener('click', function () {
+            activeFilter = this.getAttribute('data-filter');
+            document.querySelectorAll('.filter-chip').forEach(function (x) { x.classList.toggle('active', x === c); });
+            updateTrimesterUI();
+          });
+        });
+
+        document.getElementById('btn-collapse-all').addEventListener('click', function () { SUBJECTS.forEach(function (s) { state.settings.collapsedCards[s.id] = true; }); saveState(); syncInputsFromState(); });
+        document.getElementById('btn-expand-all').addEventListener('click', function () { state.settings.collapsedCards = {}; saveState(); syncInputsFromState(); });
+        document.getElementById('btn-toggle-colors').addEventListener('click', function () { state.settings.colorsEnabled = !state.settings.colorsEnabled; syncTopUI(); saveState(); });
+        document.getElementById('btn-toggle-bulletin').addEventListener('click', function () { state.settings.bulletinMode = !state.settings.bulletinMode; syncTopUI(); saveState(); switchTab(activeTab); });
+        document.getElementById('btn-print-pdf').addEventListener('click', function () { window.print(); });
+
+        document.getElementById('btn-clear-trimester').addEventListener('click', function () {
+          if (!TRIM_NAMES[activeTab]) return;
+          openConfirm('Buidar ' + TRIM_NAMES[activeTab], 'S\'esborraran totes les notes d\'aquest trimestre.', function () {
+            SUBJECTS.forEach(function (s) { s.fields.forEach(function (f) { state[activeTab][s.id][f.key] = ''; }); });
+            saveState(); syncInputsFromState(); updateTrimesterUI();
+          });
+        });
+
+        document.getElementById('btn-reset-all-bottom').addEventListener('click', function () {
+          openConfirm('Reiniciar tot el curs', 'S\'esborraran totes les notes dels 3 trimestres.', function () {
+            state = createEmptyState(); simData = null; saveState(); buildSubjectsDOM(); switchTab(activeTab);
+          });
+        });
+
+        document.getElementById('modal-cancel').addEventListener('click', function () { document.getElementById('confirm-modal').classList.add('hidden'); pendingModalAction = null; });
+        document.getElementById('modal-confirm').addEventListener('click', function () { const f = pendingModalAction; document.getElementById('confirm-modal').classList.add('hidden'); pendingModalAction = null; if (f) f(); });
+
+        // Graella d'assignatures (sense reconstruir inputs en escriure)
+        const grid = document.getElementById('subjects-grid');
+        grid.addEventListener('input', function (e) {
+          const t = e.target;
+          if (t.classList.contains('grade-input')) {
+            const cleaned = t.value.replace(/[^0-9.,]/g, '');
+            if (cleaned !== t.value) t.value = cleaned;
+            state[activeTab][t.getAttribute('data-subject')][t.getAttribute('data-field')] = t.value;
+            saveState();
+            updateTrimesterUI();
+          } else if (t.classList.contains('weight-input')) {
+            const sid = t.getAttribute('data-w-subject'), fk = t.getAttribute('data-w-field');
+            const n = Math.max(0, Math.min(100, parseFloat(t.value.replace(',', '.')) || 0));
+            if (fk === 'att') state.settings.customWeights[sid].att = n; else state.settings.customWeights[sid].fields[fk] = n;
+            const sub = findSubject(sid);
+            if (sub) {
+              document.getElementById('desc-' + sid).textContent = describeSubject(sub);
+              let sum = 0;
+              sub.fields.forEach(function (f) {
+                const tag = document.getElementById('wtag-' + sid + '-' + f.key);
+                if (f.isAtt) { if (tag) tag.textContent = formatPct(state.settings.customWeights[sid].att); }
+                else { sum += state.settings.customWeights[sid].fields[f.key]; if (tag) tag.textContent = formatPct(state.settings.customWeights[sid].fields[f.key]); }
+              });
+              document.getElementById('weights-sum-' + sid).textContent = 'Proves: ' + (Math.round(sum * 10) / 10).toString().replace('.', ',') + '%';
+            }
+            saveState(); updateTrimesterUI();
+          }
+        });
+
+        grid.addEventListener('blur', function (e) {
+          const t = e.target;
+          if (!t.classList.contains('grade-input')) return;
+          const sid = t.getAttribute('data-subject'), fk = t.getAttribute('data-field');
+          const p = parseGrade(t.value);
+          if (p.empty) { t.value = ''; state[activeTab][sid][fk] = ''; }
+          else if (p.value !== null) { const f = p.value.toFixed(2).replace('.', ','); t.value = f; state[activeTab][sid][fk] = f; }
+          saveState(); updateTrimesterUI();
+        }, true);
+
+        grid.addEventListener('click', function (e) {
+          const mBtn = e.target.closest('[data-open-memo-sub]');
+          if (mBtn) {
+            e.stopPropagation();
+            const sid = mBtn.getAttribute('data-open-memo-sub'), fk = mBtn.getAttribute('data-open-memo-field');
+            activeMemoCtx = { trim: activeTab, subId: sid, fieldKey: fk };
+            const ex = (state.memos[activeTab][sid] && state.memos[activeTab][sid][fk]) || {};
+            document.getElementById('memo-date-input').value = ex.date || '';
+            document.getElementById('memo-text-input').value = ex.text || '';
+            document.getElementById('memo-modal').classList.remove('hidden');
+            return;
+          }
+          const gTog = e.target.closest('[data-toggle-goal]');
+          if (gTog) { e.stopPropagation(); document.getElementById('goal-panel-' + gTog.getAttribute('data-toggle-goal')).classList.toggle('hidden'); return; }
+          const gSet = e.target.closest('[data-set-goal-sub]');
+          if (gSet) {
+            e.stopPropagation();
+            const sid = gSet.getAttribute('data-set-goal-sub'), gv = parseFloat(gSet.getAttribute('data-set-goal-val'));
+            state.settings.subjectGoals[sid] = gv;
+            document.getElementById('goal-panel-' + sid).querySelectorAll('.goal-chip').forEach(function (ch) { ch.classList.toggle('active', Math.abs(parseFloat(ch.getAttribute('data-set-goal-val')) - gv) < 0.05); });
+            saveState(); updateTrimesterUI(); return;
+          }
+          const wTog = e.target.closest('[data-toggle-weights]');
+          if (wTog) { e.stopPropagation(); document.getElementById('weights-panel-' + wTog.getAttribute('data-toggle-weights')).classList.toggle('hidden'); return; }
+          const wRes = e.target.closest('[data-reset-weights]');
+          if (wRes) {
+            e.stopPropagation();
+            const sid = wRes.getAttribute('data-reset-weights'), defs = defaultWeights();
+            if (defs[sid]) { state.settings.customWeights[sid] = defs[sid]; saveState(); buildSubjectsDOM(); syncInputsFromState(); updateTrimesterUI(); }
+            return;
+          }
+          const eMode = e.target.closest('[data-eng-mode]');
+          if (eMode) { e.stopPropagation(); state.settings.englishBonusMode = eMode.getAttribute('data-eng-mode'); saveState(); updateTrimesterUI(); return; }
+          const hTog = e.target.closest('[data-toggle-card]');
+          if (hTog) {
+            const sid = hTog.getAttribute('data-toggle-card'), card = document.getElementById('card-' + sid);
+            const col = !card.classList.contains('collapsed');
+            card.classList.toggle('collapsed', col); state.settings.collapsedCards[sid] = col; saveState();
+          }
+        });
+
+        // Memo modal
+        document.getElementById('memo-cancel-btn').addEventListener('click', function () { document.getElementById('memo-modal').classList.add('hidden'); activeMemoCtx = null; });
+        document.getElementById('memo-save-btn').addEventListener('click', function () {
+          if (!activeMemoCtx) return;
+          state.memos[activeMemoCtx.trim][activeMemoCtx.subId][activeMemoCtx.fieldKey] = {
+            date: document.getElementById('memo-date-input').value || '',
+            text: (document.getElementById('memo-text-input').value || '').trim()
+          };
+          saveState(); syncInputsFromState(); document.getElementById('memo-modal').classList.add('hidden'); activeMemoCtx = null;
+        });
+        document.getElementById('memo-delete-btn').addEventListener('click', function () {
+          if (!activeMemoCtx) return;
+          delete state.memos[activeMemoCtx.trim][activeMemoCtx.subId][activeMemoCtx.fieldKey];
+          saveState(); syncInputsFromState(); document.getElementById('memo-modal').classList.add('hidden'); activeMemoCtx = null;
+        });
+
+        // Sync modal
+        function openSyncModal() {
+          document.getElementById('sheets-url-input').value = sheetsCfg.url || '';
+          document.getElementById('sheets-token-input').value = sheetsCfg.token || '';
+          document.getElementById('sheets-autosync-toggle').checked = !!sheetsCfg.autoSync;
+          document.getElementById('sheets-gas-notice').classList.toggle('hidden', !IS_GAS_NATIVE);
+          document.getElementById('sheets-external-fields').classList.toggle('hidden', IS_GAS_NATIVE);
+          document.getElementById('codegs-textarea').value = CODE_GS_SNIPPET;
+          document.getElementById('sync-modal').classList.remove('hidden');
+        }
+        document.getElementById('btn-sync-open').addEventListener('click', openSyncModal);
+        document.getElementById('btn-sheets-pill').addEventListener('click', openSyncModal);
+        document.getElementById('sync-modal-close').addEventListener('click', function () { document.getElementById('sync-modal').classList.add('hidden'); });
+        document.getElementById('btn-toggle-codegs').addEventListener('click', function () { document.getElementById('codegs-box').classList.toggle('hidden'); });
+        document.getElementById('btn-copy-codegs').addEventListener('click', function () { copySafe(CODE_GS_SNIPPET, function () { showSheetsFb('Code.gs copiat!', false); }); });
+
+        document.getElementById('btn-export-json').addEventListener('click', function () {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gestor_notes_copia.json'; a.click();
+        });
+        document.getElementById('btn-import-json-trigger').addEventListener('click', function () { document.getElementById('input-import-json').click(); });
+        document.getElementById('input-import-json').addEventListener('change', function (e) {
+          const file = e.target.files[0]; if (!file) return;
+          const r = new FileReader();
+          r.onload = function () {
+            try {
+              const p = JSON.parse(String(r.result));
+              if (p.t1 || p.t2 || p.t3) { safeSetStorage(STORAGE_KEY, JSON.stringify(p)); state = loadState(); simData = null; buildSubjectsDOM(); syncTopUI(); switchTab(activeTab); document.getElementById('sync-feedback').textContent = 'Importat correctament!'; document.getElementById('sync-feedback').classList.remove('hidden'); }
+            } catch (err) { document.getElementById('sync-feedback').textContent = 'Fitxer JSON invàlid.'; document.getElementById('sync-feedback').classList.remove('hidden'); }
+          };
+          r.readAsText(file);
+        });
+
+        document.getElementById('btn-generate-code').addEventListener('click', function () {
+          const bytes = new TextEncoder().encode(JSON.stringify(state));
+          let bin = ''; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          const code = 'GN8:' + btoa(bin);
+          document.getElementById('sync-code-box').value = code;
+          copySafe(code, function () { const fb = document.getElementById('sync-feedback'); fb.textContent = 'Codi generat i copiat!'; fb.classList.remove('hidden'); });
+        });
+        document.getElementById('btn-apply-code').addEventListener('click', function () {
+          try {
+            const raw = document.getElementById('sync-code-box').value.trim().replace(/^GN8:/, '');
+            const bin = atob(raw), bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const p = JSON.parse(new TextDecoder().decode(bytes));
+            safeSetStorage(STORAGE_KEY, JSON.stringify(p)); state = loadState(); simData = null; buildSubjectsDOM(); syncTopUI(); switchTab(activeTab);
+            const fb = document.getElementById('sync-feedback'); fb.textContent = 'Notes carregades!'; fb.classList.remove('hidden');
+          } catch (err) { const fb = document.getElementById('sync-feedback'); fb.textContent = 'Codi invàlid.'; fb.classList.remove('hidden'); }
+        });
+
+        document.getElementById('btn-sheets-save-url').addEventListener('click', function () {
+          sheetsCfg.url = document.getElementById('sheets-url-input').value.trim();
+          sheetsCfg.token = document.getElementById('sheets-token-input').value.trim();
+          sheetsCfg.autoSync = document.getElementById('sheets-autosync-toggle').checked;
+          saveSheetsCfg(); updateSheetsPill(isSheetsConfigured() ? 'connected' : 'local');
+          showSheetsFb('Configuració desada.', false);
+        });
+        document.getElementById('btn-sheets-push').addEventListener('click', function () {
+          sheetsCfg.url = document.getElementById('sheets-url-input').value.trim();
+          sheetsCfg.token = document.getElementById('sheets-token-input').value.trim();
+          saveSheetsCfg(); pushSheets(true);
+        });
+        document.getElementById('btn-sheets-load').addEventListener('click', function () {
+          sheetsCfg.url = document.getElementById('sheets-url-input').value.trim();
+          sheetsCfg.token = document.getElementById('sheets-token-input').value.trim();
+          saveSheetsCfg(); loadSheets(true);
+        });
+        document.getElementById('btn-sheets-disconnect').addEventListener('click', function () {
+          sheetsCfg = { url: '', token: '', autoSync: false }; saveSheetsCfg();
+          document.getElementById('sheets-url-input').value = ''; document.getElementById('sheets-autosync-toggle').checked = false;
+          updateSheetsPill('local'); showSheetsFb('Google Sheets desactivat.', false);
+        });
+
+        // Estadístiques
+        document.getElementById('stats-evolution-select').addEventListener('change', function () { renderEvoSVG(this.value); });
+        document.getElementById('stats-history-filter').addEventListener('change', updateStatsView);
+        ['pau-batx-input', 'pau-gen-input', 'pau-esp1-input', 'pau-esp1-w', 'pau-esp2-input', 'pau-esp2-w'].forEach(function (id) {
+          document.getElementById(id).addEventListener('input', updateStatsView);
+          document.getElementById(id).addEventListener('change', updateStatsView);
+        });
+
+        // What if
+        document.getElementById('btn-wi-reset').addEventListener('click', function () { initWhatIf(); updateWhatIfView(); });
+        document.getElementById('btn-wi-apply').addEventListener('click', function () {
+          openConfirm('Aplicar simulació', 'S\'aplicaran les notes simulades al teu expedient real.', function () {
+            TRIMESTERS.forEach(function (tk) { SUBJECTS.forEach(function (s) { s.fields.forEach(function (f) { state[tk][s.id][f.key] = simData[tk][s.id][f.key]; }); }); });
+            saveState(); initWhatIf(); updateWhatIfView();
+          });
+        });
+        document.querySelectorAll('[data-wi-preset]').forEach(function (b) { b.addEventListener('click', function () { applyPreset(this.getAttribute('data-wi-preset')); }); });
+        document.querySelectorAll('[data-wi-scope]').forEach(function (b) { b.addEventListener('click', function () { simUi.scope = this.getAttribute('data-wi-scope'); applyGlobalSliders(); }); });
+        document.querySelectorAll('[data-wi-attmode]').forEach(function (b) { b.addEventListener('click', function () { simUi.attMode = this.getAttribute('data-wi-attmode'); applyGlobalSliders(); }); });
+        document.getElementById('wi-global-exam-slider').addEventListener('input', function () { simUi.globalExam = parseFloat(this.value) || 0; applyGlobalSliders(); });
+        document.getElementById('wi-global-att-slider').addEventListener('input', function () { simUi.globalAtt = parseFloat(this.value) || 0; applyGlobalSliders(); });
+        document.getElementById('whatif-cards-grid').addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-wi-toggle-trims]');
+          if (btn) document.getElementById('wi-trim-panel-' + btn.getAttribute('data-wi-toggle-trims')).classList.toggle('hidden');
+        });
+        document.getElementById('whatif-cards-grid').addEventListener('input', function (e) {
+          const t = e.target;
+          if (t.hasAttribute('data-wi-ov-sub')) {
+            const sid = t.getAttribute('data-wi-ov-sub'), tr = t.getAttribute('data-wi-ov-trim');
+            simUi.trimOverrides[sid][tr] = t.value; updateWhatIfView(); return;
+          }
+          const sid = t.getAttribute('data-wi-sub-exam-rng') || t.getAttribute('data-wi-sub-exam-num') || t.getAttribute('data-wi-sub-att-rng') || t.getAttribute('data-wi-sub-att-num');
+          if (!sid) return;
+          const sub = findSubject(sid); if (!sub) return;
+          const val = parseFloat(String(t.value).replace(',', '.'));
+          if (!Number.isFinite(val)) return;
+          const clamped = Math.max(0, Math.min(10, val));
+          if (t.hasAttribute('data-wi-sub-exam-rng') || t.hasAttribute('data-wi-sub-exam-num')) simUi.subjectExamValues[sid] = clamped;
+          else simUi.subjectAttValues[sid] = clamped;
+          scopeTrims().forEach(function (tk) {
+            sub.fields.forEach(function (f) {
+              const empty = parseGrade(state[tk][sid][f.key]).empty;
+              if (f.isAtt && (empty || simUi.attMode === 'all')) simData[tk][sid][f.key] = fmtSim(simUi.subjectAttValues[sid]);
+              else if (!f.isAtt && empty) simData[tk][sid][f.key] = fmtSim(simUi.subjectExamValues[sid]);
+            });
+          });
+          updateWhatIfView();
+        });
+      }
+
+      // =====================================================================
+      // 10. ARRENCA SEGURA (ZERO NETWORK CALLS EN CARREGAR)
+      // =====================================================================
+      function init() {
+        try {
+          loadSheetsCfg();
+          updateStorageUI();
+          buildSubjectsDOM();
+          buildWhatIfDOM();
+          syncTopUI();
+          syncInputsFromState();
+          updateTrimesterUI();
+          bindEvents();
+          updateSheetsPill(isSheetsConfigured() ? 'connected' : 'local');
+        } catch (err) {
+          showDiagnostic('No s\'ha pogut iniciar l\'aplicació: ' + (err && err.message ? err.message : String(err)));
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
